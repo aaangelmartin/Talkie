@@ -1,6 +1,6 @@
 import Foundation
 
-extension API { public static let minorVersion = 5 }
+extension API { public static let minorVersion = 6 }
 public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
   case system
   case english = "en"
@@ -10,7 +10,7 @@ extension Preferences {
   private enum CodingKeys: String, CodingKey {
     case electron, tapMS, dji, literal, microphone, excluded, autoSend, snippets, styles,
       interfaceLanguage,
-      sounds, openAtLogin, triggerDevice
+      sounds, openAtLogin, triggerDevice, onboarded
   }
   // Preserve v1 defaults when opening an existing installation.
   public init(from decoder: Decoder) throws {
@@ -30,6 +30,7 @@ extension Preferences {
     sounds = try c.decodeIfPresent(Bool.self, forKey: .sounds) ?? sounds
     openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? openAtLogin
     triggerDevice = try c.decodeIfPresent(String.self, forKey: .triggerDevice)
+    onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? onboarded
   }
 }
 public struct Device: Identifiable, Sendable, Equatable {
@@ -52,6 +53,8 @@ public enum ModelProgress: Sendable, Equatable {
   case downloading(received: Int64, total: Int64?)
   case verifying, preparing, ready, failed
 }
+public enum Permission: String, CaseIterable, Sendable { case microphone, accessibility, bluetooth }
+public enum Grant: Sendable { case unasked, denied, allowed }
 public enum CommandReturnState: Sendable { case idle, active, unavailable }
 public struct InterfaceState: Sendable, Equatable {
   public var languageLimited = false
@@ -59,6 +62,7 @@ public struct InterfaceState: Sendable, Equatable {
   public var microphones = [Device](), triggers = [Device]()
   public var link = DJILink.disabled
   public var model = ModelProgress.missing
+  public var grants = [Permission: Grant]()
   public init() {}
 }
 @MainActor public protocol InterfaceStatus: Sendable {

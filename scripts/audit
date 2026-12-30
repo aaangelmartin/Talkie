@@ -29,7 +29,11 @@ def strings():
     required = {"language.en", "language.es", "language.system"}
     for folder in ("Interface", "App"):
         for file in Path(folder).rglob("*.swift"):
-            required.update(re.findall(r'(?:strings\.text|status|(?:menu\.)?show)\("([^"]+)"\)', file.read_text()))
+            required.update(re.findall(r'(?:strings\.text|status|(?:menu\.|feedback\.)?show)\("([^"\\]+)"[,)]', file.read_text()))
+        required.update(re.findall(r'"(pill\.[a-zA-Z]+)"', file.read_text()))
+    notices = re.search(r"enum Notice.*?\n}", Path("Contracts/Workspace.swift").read_text(), re.S)[0]
+    for line in re.findall(r"^  case (.+)$", notices, re.M):
+        required.update("pill." + name.strip() for name in line.split(","))
     missing = required - english["Localizable.strings"]
     if missing:
         sys.exit(f"Missing keys: {sorted(missing)}")
