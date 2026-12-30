@@ -34,19 +34,20 @@ enum StatusIcon: CaseIterable {
     func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat = 0) {
       path.append(NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r))
     }
+    // Always the same walkie and the same screen. Only what the screen shows changes.
     box(2, 6.5, 18, 16.5, 6)
-    if self == .recording {
-      box(5, 10, 12, 9.5, 3)
-    } else {
-      box(5.5, 10.3, 11, 4.9, 1.5)
-      for y in [17, 19.3] { for x in [6.5, 9, 11.5, 14] { box(x, y, 1.5, 1.3) } }
-    }
-    if self == .transcribing {
-      for x in [11, 14.5, 18] { box(x - 1.1, 1.9, 2.2, 2.2, 1.1) }
-    }
-    if self == .attention {
-      box(16, 0, 2, 3)
-      box(16, 3.8, 2, 1.4)
+    box(4.8, 9.4, 12.4, 10.7, 3.3)
+    switch self {
+    case .idle:
+      for (i, height) in [2.6, 5.6, 3.8, 2].enumerated() {
+        box(6.5 + CGFloat(i) * 2.5, 14.75 - height / 2, 1.5, height, 0.75)
+      }
+    case .recording: break  // The red dot has its own colour.
+    case .transcribing:
+      for x in [7.9, 11, 14.1] { box(x - 1.05, 13.7, 2.1, 2.1, 1.05) }
+    case .attention:
+      box(10.15, 11.65, 1.7, 3.85, 0.85)
+      box(10.15, 16.15, 1.7, 1.7, 0.85)
     }
     return path
   }
@@ -64,7 +65,7 @@ enum StatusIcon: CaseIterable {
       self.shape().fill()
       if self == .recording {
         Tint.rec.ns.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 8.1, y: 11.85, width: 5.8, height: 5.8)).fill()
+        NSBezierPath(ovalIn: NSRect(x: 8, y: 11.75, width: 6, height: 6)).fill()
       }
       return true
     }
