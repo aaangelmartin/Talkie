@@ -43,7 +43,7 @@ def privacy():
     paths = {Path(name.decode()) for name in raw.split(b"\0") if name}
     for directory, folders, files in os.walk("."):
         folders[:] = [f for f in folders if f not in {".git", ".build", ".swiftpm", "DerivedData"}]
-        paths.update(Path(directory, f) for f in files if f != ".DS_Store")
+        paths.update(Path(directory, f) for f in files if f not in {".DS_Store", ".git"})
     for path in paths:
         if path.is_symlink():
             sys.exit("Unexpected symlink in source tree")
