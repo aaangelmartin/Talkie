@@ -31,6 +31,8 @@ Every window is built from the parts of the walkie, in this order from the outsi
 - Our own 3D walkies, with the exact proportions of a DJI Mic 3: almost square, a smoked front from edge to edge, a large screen, and a grille as wide as the screen.
 - No lettering, logo or battery icons on the 3D device or its screen. The name appears only on the cap of the interface.
 - Studio light: pale grey, black, or the brand orange. Soft shadow and a lot of air. No people or effects.
+- The background is the walkie itself: grain, the brow line across the top and the grille at the bottom, in `talk`, graphite or pale grey. No radio waves or rings.
+- Sound in films comes from the device: key taps, relays, radio static, a low bass. No bells or chimes.
 - One image per page is enough. Inside the app, only in onboarding.
 - Inspired by the finish of DJI microphones, but a different object. Never use their logo or imply it is theirs.
 

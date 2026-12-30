@@ -1,16 +1,14 @@
 <div align="center">
 
-<img src="assets/icon.png" width="160" height="160" alt="Talkie logo">
+<img src="design/assets/Brand/banner.jpg" alt="Talkie. Push to type.">
 
-# Talkie
+<h1><img src="assets/icon.png" width="44" height="44" align="center" alt=""> Talkie</h1>
 
 **Push to type.**
 
 Private, lightweight dictation for the Mac. Press a key, talk, and the text lands at your cursor.
 
 </div>
-
-![Two Talkie walkies](design/assets/Brand/walkies-studio.jpg)
 
 > **In development.** Wave 0 runs locally. Wave 1 is in progress. Hardware and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
 
@@ -42,6 +40,8 @@ These are design goals, not results.
 - [Test phrases](docs/test-phrases.md)
 
 ## Design
+
+![Two Talkie walkies](design/assets/Brand/walkies-studio.jpg)
 
 The app is built from the same parts as the walkie in the picture. See the [design system](design/README.md).
 

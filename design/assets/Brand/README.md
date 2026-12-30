@@ -11,3 +11,5 @@ The body is modelled in millimetres after `MicThree.py` from Misakago/dji-vibe-m
 - `app-icon.png`: macOS icon at 1024 px, on `talk`. `app-icon-black.png`: dark version.
 - `assets/icon.png`, at the root of the repo: the same icon at 512 px without its margin. The README uses it, and tools such as T3 Code pick it up as the project icon.
 - `menubar-idle.svg` and `menubar-recording.svg`: menu bar, `ink`; the second has a `rec` dot.
+- `banner.jpg`: top of the README. `social-card.jpg`: 1280 × 640 card for shared links, set in the repository settings.
+- `intro.mp4`: 26 s presentation video at 720p. The soundtrack is original, built from key taps, relays and radio static; the voices are synthetic, made with Kokoro (Apache 2.0).

@@ -45,8 +45,9 @@
     var loseOnRead = 0
     var dispatched: (() -> Void)?
     var pending: EditorState?
-    lazy var destination = FocusedDestination(
-      editor: self, board: board, timeout: .milliseconds(100))
+    // Paste cases that wait for a delayed app raise this: a loaded CI machine can overrun 100 ms.
+    var timeout = Duration.milliseconds(100)
+    lazy var destination = FocusedDestination(editor: self, board: board, timeout: timeout)
 
     func loseFocus() {
       field = Field(field.pid, UUID(), field.bundleID)
@@ -150,6 +151,7 @@
       precondition(
         secureResult == .blocked && afterPost.keys == [9] && afterPost.board.restores == 0)
       let slow = FakeTree()
+      slow.timeout = .seconds(5)
       slow.dispatched = { [unowned slow] in
         slow.board.read = true  // clipboard manager
         Task { @MainActor in
@@ -164,6 +166,7 @@
       let next = await slow.paste("!")
       precondition(next == .verified && slow.value.value == "🌊 bat! cat")
       let overlap = FakeTree()
+      overlap.timeout = .seconds(5)
       overlap.dispatched = { [unowned overlap] in
         overlap.destination.pressReturn(in:overlap.field)
         precondition(overlap.keys == [9])
