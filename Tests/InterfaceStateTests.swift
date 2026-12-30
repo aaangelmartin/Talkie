@@ -202,6 +202,10 @@ import SwiftUI
   send(.toggle, at: 6000)
   send(.toggle, at: 6500)
   try await settle()
+  precondition(w.notice == .pasted)  // Nobody asked to send, so nothing waits for a tap.
+  send(.toggle, at: 6600)
+  send(.send, at: 6900)
+  try await settle()
   precondition(w.notice == .confirm)
   // What the pill sends when it is tapped without a DJI.
   let returns = editor.physicalReturns

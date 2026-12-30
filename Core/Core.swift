@@ -136,7 +136,7 @@ public struct Coordinator: Sendable {
       queue.removeFirst()
       if result == .blocked {
         effects.append(.savedOnly(id))
-      } else if job.send || result == .unverified, !job.incomplete, let target = job.field,
+      } else if job.send, !job.incomplete, let target = job.field,
         target == field
       {
         if result == .verified && preferences.autoSend.contains(target.bundleID) {

@@ -10,7 +10,7 @@ Private, lightweight dictation for the Mac. Press a key, talk, and the text land
 
 </div>
 
-> **In development.** Wave 0 runs locally. Wave 1 is in progress. Hardware and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
+> **In development.** The engine and the interface are built and tested without hardware. Real microphones, permissions and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
 
 ## What it will do
 

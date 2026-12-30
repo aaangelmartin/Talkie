@@ -245,7 +245,7 @@ import Persistence
             precondition(issue(.gesture(.link(epoch: 1, ms: 0))).isEmpty)
           }
           let response = issue(.pasted(id, verified ? .verified : .unverified))
-          if request == .none && verified {
+          if request == .none {
             precondition(response.isEmpty)
           } else if verified && enabled {
             guard case .enter(id, field)? = response.first else { fatalError() }

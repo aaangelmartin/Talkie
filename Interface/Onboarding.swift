@@ -68,9 +68,9 @@ struct GuideView: View {
       }
       if let walkie {
         Image(decorative: walkie, scale: 2).resizable().interpolation(.high).scaledToFit()
-          .frame(height: 236)
+          .frame(height: step == 2 ? 204 : 236)
           .shadow(color: Tint.walkieShadow.color, radius: 11, x: 14, y: 18)
-          .padding(.bottom, -52)
+          .padding(.bottom, step == 2 ? -46 : -52)
           .offset(x: step == 1 ? 90 : 0)
       }
     }

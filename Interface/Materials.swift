@@ -325,17 +325,21 @@ struct Light: View {
 struct Grille: View {
   var body: some View {
     Canvas { context, size in
-      func row(_ y: CGFloat, _ start: CGFloat, _ tint: Tint) {
+      // Whole holes only, centred, with one less in every other row like the walkie.
+      let count = max(1, Int((size.width + 4) / 11))
+      func row(_ y: CGFloat, _ holes: Int, _ tint: Tint) {
         var path = Path()
-        for x in stride(from: start, to: size.width, by: 11) {
-          path.addPath(Capsule().path(in: CGRect(x: x, y: y, width: 7, height: 5)))
+        let start = (size.width - CGFloat(holes * 11 - 4)) / 2
+        for hole in 0..<holes {
+          path.addPath(
+            Capsule().path(in: CGRect(x: start + CGFloat(hole * 11), y: y, width: 7, height: 5)))
         }
         context.fill(path, with: .color(tint.color))
       }
       for top in [CGFloat(0), 13] {
         for (shift, tint) in [(CGFloat(0.9), Tint.holeLight), (0, .hole)] {
-          row(top + 1 + shift, -3.5, tint)
-          row(top + 7.5 + shift, 2, tint)
+          row(top + 1 + shift, count, tint)
+          row(top + 7.5 + shift, count - 1, tint)
         }
       }
     }

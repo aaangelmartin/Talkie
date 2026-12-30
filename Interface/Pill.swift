@@ -187,14 +187,20 @@ struct ProposalView: View {
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .skin(.glass, Corner(Radius.inset))
+        if proposal.copyOnly {
+          Text(strings.text("pill.copyOnly")).type(.glassTime)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14).padding(.top, 5)
+        }
         HStack(spacing: 8) {
-          Text(strings.text(proposal.copyOnly ? "pill.copyOnly" : "pill.replace"))
-            .type(.glassTime)
-          Spacer(minLength: 0)
           if proposal.copyOnly {
+            Spacer(minLength: 0)
             Button(strings.text("discard")) { workspace.perform(.discard) }.buttonStyle(.quiet)
             Button(strings.text("copy")) { workspace.perform(.copy) }.buttonStyle(.main)
           } else {
+            Text(strings.text("pill.replace")).type(.glassTime)
+            Spacer(minLength: 0)
             TalkKey(label: strings.text("replace"), active: true) { workspace.perform(.accept) }
               .padding(.leading, 3).padding(.trailing, 2)
           }
