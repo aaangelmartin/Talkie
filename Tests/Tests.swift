@@ -8,6 +8,10 @@ import Persistence
 @main @MainActor enum Checks {
   static func main() async throws {
     setbuf(stdout, nil)
+    if CommandLine.arguments.dropFirst().first == "download", let port = Int(CommandLine.arguments.last!) {
+      print("RUN loopback download")
+      return try await downloadTests(port: port)
+    }
     if CommandLine.arguments.last == "rewrite-bench" { return await rewriteBench() }
     if CommandLine.arguments.dropFirst().first == "--crash-stage" {
       try crashChild()
@@ -25,6 +29,8 @@ import Persistence
         file: URL(fileURLWithPath: "/virtual/clip.pcm"), samples: 16000,
         snippets: ["plain": "Expanded text"])
       precondition(entry.text == "Expanded text" && entry.edits.first?.kind == .snippet)
+      print("RUN waveTwoTests")
+      try await waveTwoTests()
       print("RUN linkTests")
       await linkTests()
       print("RUN CaptureTests")

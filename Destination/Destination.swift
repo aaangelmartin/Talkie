@@ -22,6 +22,7 @@ struct EditorState: Equatable {
   func current() -> Field?
   func state(_ field: Field) -> EditorState?
   func context(_ field: Field) async -> Context
+  func remove(_ range: NSRange, from state: EditorState, in field: Field) -> Bool
   func post(_ key: UInt16, to field: Field) -> Bool
 }
 
@@ -97,7 +98,7 @@ struct Offer {
     busy = true
     defer { busy = false }
     reset()
-    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+    guard text == "\n" || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       !Task.isCancelled, current() == field, board.count != unresolved
     else { return .blocked }
     let initial = board.count
@@ -156,6 +157,13 @@ struct Offer {
       try? await Task.sleep(for: .milliseconds(10))
     } while ContinuousClock.now < deadline
     return .unverified
+  }
+
+  public func deleteLast(in field: Field) -> Bool {
+    guard !busy, !Task.isCancelled, let proof = receipt, proof.field == field,
+      current() == field, editor.state(field) == proof.state else { return false }
+    reset()
+    return editor.remove(proof.range, from: proof.state, in: field)
   }
 
   // An explicit physical link press carries no authority to reuse a paste receipt.

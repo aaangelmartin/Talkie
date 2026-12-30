@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
+import subprocess
+
+class Fixture(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if (self.path != "/fixture" or self.headers.get("Range") != "bytes=1-2"
+                or any(self.headers.get(k) for k in ("Cookie", "Authorization", "Referer"))):
+            self.send_error(400)
+            return
+        self.send_response(206)
+        self.send_header("Content-Range", "bytes 1-2/3")
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"bc")
+
+with HTTPServer(("127.0.0.1", 0), Fixture) as server:
+    Thread(target=server.serve_forever, daemon=True).start()
+    subprocess.run([".build/release/Checks", "download", str(server.server_port)], check=True)
+    server.shutdown()

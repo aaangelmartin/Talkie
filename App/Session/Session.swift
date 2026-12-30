@@ -1,9 +1,25 @@
 import Contracts
 import Core
+import Rewrite
 import Foundation
 
 @MainActor public final class DictationSession {
-  private let preferences: Preferences
+  private var preferences: Preferences
+  private let rewriter: any Rewriter
+  private var commands = [UUID: (Intent, Context)]()
+  private var pendingEdit: (UUID, Field, Context, String)?
+  public var proposal: Sink<Proposal?> = { _ in }
+  public var sound: Sink<Tone> = { _ in }
+  public var level: Sink<Float> = { _ in }
+  public var phases: @MainActor (CapturePhase, DeliveryPhase, Bool) -> Void = { _,_,_ in }
+  public var queued: Sink<Int> = { _ in }
+  public var saved: Sink<Entry> = { _ in }
+  public func sounds(_ enabled: Bool) { preferences.sounds = enabled }
+  private func play(_ tone: Tone) { if preferences.sounds { sound(tone) } }
+  private func report(_ key: String) {
+    status(key)
+    if key == "error" { play(.error) }
+  }
   private let recorder: any InputRecorder
   private let speech: any Speech
   private let target: any Destination
@@ -29,7 +45,7 @@ import Foundation
   }
   public init(
     _ preferences: Preferences, recorder: any InputRecorder, speech: any Speech,
-    target: any Destination, engine: any TextEngine, store: any Store
+    target: any Destination, engine: any TextEngine, store: any Store, rewriter: any Rewriter = LocalRewrite()
   ) {
     self.preferences = preferences
     self.recorder = recorder
@@ -37,6 +53,7 @@ import Foundation
     self.target = target
     self.engine = engine
     self.store = store
+    self.rewriter = rewriter
     coordinator = Coordinator(preferences)
     recorder.microphoneUID = preferences.microphone
     target.configure(excluded: preferences.excluded, electron: preferences.electron)
@@ -51,11 +68,13 @@ import Foundation
   private func receive(_ event: RecordingEvent) {
     switch event {
     case .level(let id, let value):
+      if coordinator.capture?.id == id { level(value) }
       if coordinator.capture?.id == id && preferences.sounds && recorder.ready && value > 0
         && sounded != id
       {
         sounded = id
         cue()
+        play(.start)
       }
     case .committed(let audio):
       let id = audio.id
@@ -73,6 +92,31 @@ import Foundation
     }
   }
   public func process(_ event: Event, at time: Int? = nil) {
+    let now = time ?? Int(ProcessInfo.processInfo.systemUptime * 1000)
+    if let edit = pendingEdit {
+      switch event {
+      case .gesture(.cancel), .sleep:
+        if case .sleep = event { _ = coordinator.handle(.sleep, at: now, field: nil) }
+        pendingEdit = nil
+        proposal(nil)
+        play(.cancel)
+        status("ready")
+        process(.commandFinished(edit.0))
+        if case .gesture = event { return }
+      case .gesture(let gesture):
+        if coordinator.acceptsProposal(gesture, at: now) {
+          pendingEdit = nil
+          proposal(nil)
+          apply(edit)
+          return
+        }
+        switch gesture {
+        case .connected: break
+        default: return
+        }
+      default: break
+      }
+    }
     if case .sleep = event { recorder.prepareForSleep() }
     let field: Field?
     switch event {
@@ -81,8 +125,17 @@ import Foundation
     }
     let wasWaiting = coordinator.awaitingLink
     let effects = coordinator.handle(
-      event, at: time ?? Int(ProcessInfo.processInfo.systemUptime * 1000), field: field)
+      event, at: now, field: field)
     if wasWaiting && !coordinator.awaitingLink { status("ready") }
+    let capture: CapturePhase = switch coordinator.phase {
+    case .opening: .opening
+    case .recording: .recording
+    case .closing: .closing
+    case nil: .idle
+    }
+    phases(capture, coordinator.queue.first.map { $0.pasting ? .pasting : .transcribing } ?? .idle,
+      coordinator.queue.contains { $0.incomplete })
+    queued(coordinator.queue.count)
     pending(coordinator.capture != nil || !coordinator.queue.isEmpty)
     for effect in effects {
       switch effect {
@@ -110,7 +163,7 @@ import Foundation
         } catch {
           apps[id] = nil
           process(.closed(id, nil))
-          status("error")
+          report("error")
         }
       case .close(let id):
         status("ready")
@@ -118,14 +171,18 @@ import Foundation
         process(.closed(id, audio))
         if audio?.samples ?? 0 == 0 {
           clear(id)
-          status("error")
+          report("error")
         }
       case .discard(let id):
+        play(.cancel)
         recorder.discard()
         clear(id)
         Task { await speech.cancel(id) }
         status("ready")
       case .cancel(let id):
+        commands[id] = nil
+        status("ready")
+        play(.cancel)
         clear(id)
         work.removeValue(forKey: id)?.cancel()
         pastes.removeValue(forKey: id)?.cancel()
@@ -137,7 +194,12 @@ import Foundation
           defer { pastes[id] = nil }
           guard !Task.isCancelled else { return }
           guard coordinator.queue.first?.field == field else {
+            commands[id] = nil
             process(.pasted(id, .blocked))
+            return
+          }
+          if let (intent, context) = commands.removeValue(forKey: id) {
+            await command(intent, context, id, field)
             return
           }
           let result = await target.paste(text, into: field)
@@ -148,16 +210,18 @@ import Foundation
                 do {
                   try store.learn(change)
                   engine = engine.updated(with: try store.corrections())
-                } catch { status("error") }
+                } catch { report("error") }
               }
             }
+            let sending = coordinator.queue.first?.send == true && preferences.autoSend.contains(field.bundleID)
+            if result != .blocked && !(result == .verified && sending) { play(.done) }
             process(.pasted(id, result))
           }
         }
-      case .pressReturn(let field): target.pressReturn(in: field)
+      case .pressReturn(let field): target.pressReturn(in: field); play(.sent)
       case .enter(let id, let field):
-        if id != nil && preferences.autoSend.contains(field.bundleID) { target.enter(field) }
-      case .savedOnly: status("saved")
+        if id != nil && preferences.autoSend.contains(field.bundleID) { target.enter(field); play(.sent) }
+      case .savedOnly(let id): commands[id] = nil; status("saved")
       case .confirm: status("confirm")
       }
     }
@@ -198,20 +262,100 @@ import Foundation
         if coordinator.capture == nil { status("ready") }
         let (intent, edits) = engine.analyze(
           speechResult, context: context, words: words, app: app, preferences: preferences)
-        guard case .text(let text) = intent else {
-          try store.save(Entry(audio, speechResult, speechResult.plain, app))
+        let entry: Entry
+        if case .text(let text) = intent {
+          entry = Entry(audio, speechResult, text, app, edits: edits)
+        } else {
+          entry = Entry(audio, speechResult, speechResult.plain, app)
+        }
+        try store.save(entry)
+        saved(entry)
+        if case .text = intent {
+          process(.recognized(id, entry.text))
+        } else if audio.incomplete {
           status("saved")
           process(.recognized(id, nil))
-          return
+        } else {
+          // Keep the command in delivery order, without pasting the spoken instruction.
+          commands[id] = (intent, context)
+          process(.recognized(id, entry.original.plain))
         }
-        try store.save(Entry(audio, speechResult, text, app, edits: edits))
-        process(.recognized(id, text))
       } catch {
         if !Task.isCancelled {
-          status("error")
+          report("error")
           process(.recognized(id, nil))
         }
       }
+    }
+  }
+}
+
+extension DictationSession {
+  private func command(_ intent: Intent, _ context: Context, _ id: UUID, _ field: Field) async {
+    guard !Task.isCancelled, target.current() == field, coordinator.queue.first?.field == field,
+      coordinator.queue.first?.incomplete == false else {
+      process(.commandFinished(id))
+      return
+    }
+    switch intent {
+    case .deleteLast:
+      if target.deleteLast(in: field) { status("deleted"); play(.done) }
+      else { status("deleteUnavailable"); play(.error) }
+    case .send:
+      if coordinator.capture == nil && coordinator.queue.count == 1 {
+        target.pressReturn(in: field)
+        play(.sent)
+      } else { status("saved") }
+    case .newline:
+      let result = await target.paste("\n", into: field)
+      guard !Task.isCancelled else { return }
+      if result == .blocked { report("error") } else { play(.done) }
+    case .rewrite(let instruction):
+      status("rewriting")
+      do {
+        guard context.selectionRange != nil else { throw RewriteError.empty }
+        let text = try await rewriter.rewrite(selection: context.selection, instruction: instruction)
+        try Task.checkCancellation()
+        if coordinator.queue.first?.field == field && coordinator.capture == nil && target.current() == field {
+          pendingEdit = (id, field, context, text)
+          proposal(Proposal(context.selection, text))
+          status("proposal")
+          return
+        }
+        offerCopy(context, text)
+      } catch {
+        if Task.isCancelled { return }
+        switch error {
+        case RewriteError.unavailable: status("rewriteUnavailable")
+        case RewriteError.timeout: status("rewriteTimeout")
+        case RewriteError.length: status("rewriteLength")
+        default: status("error")
+        }
+        play(.error)
+      }
+    case .text: break
+    }
+    process(.commandFinished(id))
+  }
+
+  private func offerCopy(_ context: Context, _ text: String) {
+    proposal(Proposal(context.selection, text, copyOnly: true))
+    status("copyOnly")
+  }
+
+  private func apply(_ edit: (UUID, Field, Context, String)) {
+    let (id, field, context, text) = edit
+    pastes[id] = Task {
+      defer { pastes[id] = nil }
+      guard !Task.isCancelled else { return }
+      var result = Paste.blocked
+      if coordinator.queue.first?.field == field, let range = context.selectionRange {
+        result = await target.replace(text, into: field, selection: context.selection, range: range)
+      }
+      guard !Task.isCancelled else { return }
+      if result == .verified { status("ready"); play(.done) }
+      else { offerCopy(context, text) }
+      process(.commandFinished(id))
     }
   }
 }

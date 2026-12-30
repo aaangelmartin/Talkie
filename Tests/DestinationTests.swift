@@ -62,6 +62,11 @@
       guard readable, current() == field else { return nil }
       return value
     }
+    func remove(_ range: NSRange, from original: EditorState, in field: Field) -> Bool {
+      guard state(field) == original else { return false }
+      value = EditorState(value: value.value, selection: range).replacing(with: "")!
+      return true
+    }
     func post(_ key: UInt16, to field: Field) -> Bool {
       guard current() == field else { return false }
       keys.append(key)
@@ -97,6 +102,13 @@
       physical.loseFocus()
       physical.destination.pressReturn(in: old)
       precondition(physical.keys == [36])
+      let deletion = FakeTree()
+      _ = await deletion.paste()
+      precondition(deletion.destination.deleteLast(in: deletion.field))
+      precondition(deletion.value.value == "🌊  cat" && !deletion.destination.deleteLast(in: deletion.field))
+      _ = await deletion.paste()
+      deletion.value = EditorState(value: "changed", selection: NSRange(location: 0, length: 0))
+      precondition(!deletion.destination.deleteLast(in: deletion.field))
       let normal = FakeTree()
       let saved = normal.board.items
       let first = await normal.paste()

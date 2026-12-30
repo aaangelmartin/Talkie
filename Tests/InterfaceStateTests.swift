@@ -24,6 +24,11 @@ import Interface
   localization.select(.spanish)
   localization.select(.english)
   precondition(titles == ["Listo", "Ready"])
+  for example in Preview.allCases {
+    let w = example.make()
+    precondition(localization.text(w.status) != w.status)
+    w.perform(.talk)
+  }
   let fake = Status()
   let source: any InterfaceStatus = fake
   var seen = [InterfaceState]()

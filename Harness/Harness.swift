@@ -47,6 +47,8 @@ public actor Voice: Speech {
   private var status = ModelState.idle
   public private(set) var prefixes = [Audio]()
   public private(set) var attempts = [Audio]()
+  public var phrase = "plain"
+  public func say(_ text: String) { phrase = text }
   private var fail = false
   public func crashNext() { fail = true }
   public func advance(_ audio: Audio) { prefixes.append(audio) }
@@ -61,12 +63,19 @@ public actor Voice: Speech {
       throw CocoaError(.xpcConnectionInterrupted)
     }
     if cancelled.contains(audio.id) { throw CancellationError() }
-    return Transcript("plain", biased: words.first)
+    return Transcript(phrase, biased: words.first)
   }
   public func cancel(_ id: UUID) { cancelled.insert(id) }
 }
 @MainActor public final class Editor: Destination {
-  public var field: Field? { didSet { change?(()) } }
+  private var last: (Field, String, String)?
+  public func deleteLast(in field: Field) -> Bool {
+    guard let last, last.0 == field, current() == field, last.1 == text else { return false }
+    text = last.2
+    self.last = nil
+    return true
+  }
+  public var field: Field? { didSet { last = nil; change?(()) } }
   public private(set) var text = ""
   public var pasteResult = Paste.verified
   public var willPaste: (() -> Void)?
@@ -107,6 +116,7 @@ public actor Voice: Speech {
   public func paste(_ text: String, into field: Field) -> Paste {
     guard field == current() && !text.isEmpty else { return .blocked }
     willPaste?()
+    last = pasteResult == .verified ? (field, self.text + text, self.text) : nil
     self.text += text
     return pasteResult
   }

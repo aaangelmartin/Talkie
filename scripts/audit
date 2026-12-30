@@ -58,6 +58,12 @@ def privacy():
             count += 1
     if count:
         sys.exit(f"Privacy review required for {count} files. Check names, binary content, secrets and local paths.")
-    print("PASS source tree privacy patterns")
+    network = re.compile(rb'URLSession|URLRequest|NSURLConnection|NWConnection|import Network|https?://|\bsocket\s*\(|\bgetaddrinfo\s*\(')
+    for folder in ("App","Capture","Contracts","Core","Destination","Harness","Interface","Language",
+                   "ModelAssets","Persistence","Rewrite","SpeechHelper","Triggers"):
+        for file in Path(folder).rglob("*.swift"):
+            if file != Path("ModelAssets/Download.swift") and network.search(file.read_bytes()):
+                sys.exit(f"Review unexpected network access in {file}")
+    print("PASS source tree privacy patterns and network API allowlist")
 
 {"privacy": privacy, "strings": strings}[sys.argv[1]]()

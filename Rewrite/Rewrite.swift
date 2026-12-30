@@ -22,6 +22,8 @@ public struct LocalRewrite: Rewriter {
       guard !response.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       else { throw RewriteError.empty }
       guard response.content.utf8.count <= 6000 else { throw RewriteError.length }
+      guard !response.content.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{"),
+        !response.content.contains("```") else { throw RewriteError.empty }
       return response.content
     }
   }

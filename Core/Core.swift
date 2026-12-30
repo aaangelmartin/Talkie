@@ -7,6 +7,7 @@ public enum Event: Sendable {
   case closed(UUID, Audio?)
   case recognized(UUID, String?)
   case pasted(UUID, Paste)
+  case commandFinished(UUID)
   case remoteDisconnected
   case lostFocus, sleep
   case interrupted(UUID)
@@ -31,7 +32,7 @@ public struct Coordinator: Sendable {
     public fileprivate(set) var field: Field?
     public fileprivate(set) var send = false, incomplete = false
     fileprivate var text: String?
-    fileprivate var pasting = false
+    public fileprivate(set) var pasting = false
   }
   public private(set) var capture: Job?
   public private(set) var phase: Phase?
@@ -92,10 +93,7 @@ public struct Coordinator: Sendable {
       case .toggle:
         if capture == nil { begin(nextID, field, now, &effects) } else { close(&effects) }
       case .link(let generation, let time):
-        guard generation == epoch, (0..<1000).contains(now - time),
-          lastLink.map({ time - $0 >= 400 }) ?? true
-        else { break }
-        lastLink = time
+        guard acceptLink(generation, time, now) else { break }
         send(field, idle: true, &effects)
       case .send: send(field, idle: false, &effects)
       }
@@ -117,6 +115,9 @@ public struct Coordinator: Sendable {
       } else {
         queue.remove(at: i)
       }
+    case .commandFinished(let id):
+      guard queue.first?.id == id, queue.first?.pasting == true else { break }
+      queue.removeFirst()
     case .pasted(let id, let result):
       guard let job = queue.first, job.id == id, job.pasting else { break }
       queue.removeFirst()
@@ -158,6 +159,20 @@ public struct Coordinator: Sendable {
     return effects
   }
 
+  private mutating func acceptLink(_ generation: UInt64, _ time: Int, _ now: Int) -> Bool {
+    guard generation == epoch, (0..<1000).contains(now - time),
+      lastLink.map({ time - $0 >= 400 }) ?? true else { return false }
+    lastLink = time
+    return true
+  }
+  public mutating func acceptsProposal(_ gesture: Gesture, at now: Int) -> Bool {
+    switch gesture {
+    case .press, .toggle: return true
+    case .orange(let generation, let time): return generation == epoch && (0..<1000).contains(now - time)
+    case .link(let generation, let time): return acceptLink(generation, time, now)
+    default: return false
+    }
+  }
   private mutating func begin(_ id: UUID, _ field: Field?, _ now: Int, _ effects: inout [Effect]) {
     guard let field, !preferences.excluded.contains(field.bundleID) else { return }
     awaitingLink = false

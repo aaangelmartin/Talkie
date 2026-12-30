@@ -6,7 +6,8 @@ case "${1:-all}" in
   build) scripts/build; scripts/test; scripts/bundle --built; Bench/PasteTarget/build --built ;;
   sign) codesign --verify --deep --strict --verbose=2 .build/Talkie.app
         codesign -dv .build/Talkie.app 2>&1 | grep -E 'Authority|Signature|Identifier' ;;
-  privacy|strings) scripts/audit "$1" ;;
+  privacy) scripts/audit privacy; swift build -c release --product Checks --disable-automatic-resolution; scripts/local-download ;;
+  strings) scripts/audit strings ;;
   release)
     scripts/check all
     scripts/check terms

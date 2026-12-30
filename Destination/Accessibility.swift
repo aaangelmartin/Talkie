@@ -327,6 +327,20 @@ private struct Identity: @unchecked Sendable {
     return reader.string(element, NSRange(location: start, length: count - outside))
   }
 
+  // Never send Undo or Backspace. Only edit a range that AX can read back exactly.
+  func remove(_ range: NSRange, from original: EditorState, in field: Field) -> Bool {
+    guard state(field) == original, let element, range.length > 0 else { return false }
+    var span = CFRange(location: range.location, length: range.length)
+    let selected = EditorState(value: original.value, selection: range)
+    guard let value = AXValueCreate(.cfRange, &span),
+      let expected = selected.replacing(with: ""), current() == field,
+      AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success,
+      state(field) == selected, current() == field, !Task.isCancelled,
+      AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, "" as CFString) == .success
+    else { return false }
+    return state(field) == expected
+  }
+
   func post(_ key: UInt16, to field: Field) -> Bool {
     guard let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
       let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false),
