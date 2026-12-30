@@ -7,7 +7,7 @@ case "${1:-all}" in
   sign) codesign --verify --deep --strict --verbose=2 .build/Talkie.app
         codesign -dv .build/Talkie.app 2>&1 | grep -E 'Authority|Signature|Identifier' ;;
   privacy) scripts/audit privacy; swift build -c release --product Checks --disable-automatic-resolution; scripts/local-download ;;
-  strings) scripts/audit strings ;;
+  strings) scripts/audit strings; scripts/tokens check ;;
   release)
     scripts/check all
     scripts/check terms
