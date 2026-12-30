@@ -484,6 +484,9 @@ private final class Application: NSApplication {
         if self?.preferences.dji == true { self?.live.link(.disconnected) }
         self?.session.process(.remoteDisconnected)
       }
+      remote.onBlocked = { [weak self] blocked in
+        if self?.preferences.dji == true { self?.live.link(blocked ? .busy : .searching) }
+      }
       console.prepare = { [weak self] in
         self?.look()
         self?.prepare()

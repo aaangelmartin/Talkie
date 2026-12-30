@@ -49,7 +49,7 @@ Every window is built from the parts of the walkie, in this order from the outsi
 
 ## Voice
 
-- Short sentences that start with a verb: "Hold the key and say something."
+- Short sentences that start with a verb: "Press the key and say something."
 - In the pill, three words or fewer when possible: "Listening", "One moment…", "Pasted".
 - Errors say what happened and where your text is: "Mic disconnected · saved".
 - No exclamation marks, no emoji and no radio jokes: never "over and out".

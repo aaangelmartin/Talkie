@@ -3,7 +3,7 @@ import Contracts
 import Foundation
 
 // Physical key codes and side-specific NX masks are independent of the input source.
-// Coordinator owns tapMS and the provisional recording, using the original event time.
+// Coordinator owns the provisional recording, using the original event time.
 package struct KeyGesture {
   private static let sides: [Int64: UInt64] = [
     54: 0x10, 55: 8, 56: 2, 60: 4, 58: 0x20, 61: 0x40, 59: 1, 62: 0x2000,
@@ -16,6 +16,11 @@ package struct KeyGesture {
     key: Int64, pending: Bool
   ) -> Gesture? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      defer { held = false }
+      return held ? .chord : nil
+    }
+    // ⌘ with a click is somebody else's shortcut too.
+    if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type) {
       defer { held = false }
       return held ? .chord : nil
     }
@@ -152,7 +157,9 @@ package struct KeyRouting {
     if passive == nil { throw CocoaError(.fileReadNoPermission) }
   }
   private func install(active: Bool) -> Tap? {
-    let mask = [CGEventType.flagsChanged, .keyDown, .keyUp].reduce(CGEventMask(0)) {
+    let mask = [
+      CGEventType.flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+    ].reduce(CGEventMask(0)) {
       $0 | (1 << $1.rawValue)
     }
     let callback: CGEventTapCallBack

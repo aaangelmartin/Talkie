@@ -16,6 +16,11 @@ import IOBluetooth
     didSet { if connected != oldValue { onConnection?(connected) } }
   }
   public var onConnection: Sink<Bool>?
+  /// True while the paired mic is connected to the Mac and its button channel does not open.
+  public var onBlocked: Sink<Bool>?
+  public private(set) var blocked = false {
+    didSet { if blocked != oldValue { onBlocked?(blocked) } }
+  }
   public private(set) var duplicates = 0
 
   public init(backend: DJIBackend = .rfcomm) { self.backend = backend }
@@ -50,8 +55,12 @@ import IOBluetooth
       self?.connect()
     }
   }
+  fileprivate func block(_ source: Connection, _ value: Bool) {
+    if source === transport, !connected { blocked = value }
+  }
   fileprivate func ready(_ source: Connection) {
     guard source === transport, !connected else { return }
+    blocked = false
     epoch &+= 1
     stream = ButtonStream(backend, epoch: epoch)
     emit?(.connected(epoch))
@@ -81,7 +90,13 @@ private var uptimeMS: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
 
   func open(_ backend: DJIBackend) {
     timeout = Task { [weak self] in
-      do { try await Task.sleep(for: .seconds(15)) } catch { return }
+      do {
+        if backend == .rfcomm {
+          try await Task.sleep(for: .seconds(3))
+          if let self { self.owner?.block(self, true) }
+        }
+        try await Task.sleep(for: .seconds(backend == .rfcomm ? 3 : 15))
+      } catch { return }
       self?.fail()
     }
     if backend == .ble {
@@ -91,6 +106,7 @@ private var uptimeMS: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
     let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter {
       $0.isConnected() && Self.matches($0.name)
     }
+    if devices.isEmpty { owner?.block(self, false) }
     guard devices.count == 1,
       devices[0].openRFCOMMChannelAsync(&channel, withChannelID: 12, delegate: self)
         == kIOReturnSuccess, channel != nil else { fail(); return }

@@ -76,18 +76,22 @@ final class CaseWindow: NSWindow {
   enum Kind: Hashable { case settings, history, guide, about }
   private var open = [Kind: NSWindow]()
   var closed: (Kind) -> Void = { _ in }
+  private let strings: Localization
+  init(_ strings: Localization) { self.strings = strings }
   var isAnyOpen: Bool { !open.isEmpty }
   func show<Content: View>(
     _ kind: Kind, title: String, size: NSSize, resizes: Bool = false, _ content: Content
   ) {
+    MainMenu.install(strings)
     if open[kind] == nil {
-      MainMenu.install()
       let window = CaseWindow(content, size: size, resizes: resizes)
       window.title = title
       window.delegate = self
       window.center()
       open[kind] = window
     }
+    // While a window is open Talkie is in the Dock and in ⌘Tab, so it can be found again.
+    NSApp.setActivationPolicy(.regular)
     NSApp.activate()
     open[kind]?.makeKeyAndOrderFront(nil)
   }
@@ -97,6 +101,7 @@ final class CaseWindow: NSWindow {
     guard let window = notification.object as? NSWindow,
       let kind = open.first(where: { $0.value === window })?.key else { return }
     open[kind] = nil
+    if open.isEmpty { NSApp.setActivationPolicy(.accessory) }
     closed(kind)
     // Let the closing event finish before the views go.
     DispatchQueue.main.async { window.contentView = nil }
@@ -105,25 +110,24 @@ final class CaseWindow: NSWindow {
 
 /// Accessory apps have no menu bar, but its shortcuts still have to work inside the windows.
 @MainActor enum MainMenu {
-  static func install() {
-    guard NSApp.mainMenu == nil else { return }
+  static func install(_ strings: Localization) {
     let bar = NSMenu()
-    func add(_ items: [(String, Selector, String)]) {
-      let menu = NSMenu()
+    func add(_ title: String, _ items: [(String, Selector, String)]) {
+      let menu = NSMenu(title: title)
       for (title, action, key) in items { menu.addItem(withTitle: title, action: action, keyEquivalent: key) }
       let holder = NSMenuItem()
       holder.submenu = menu
       bar.addItem(holder)
     }
-    add([("Quit", #selector(NSApplication.terminate(_:)), "q")])
-    add([
-      ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),
-      ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
-      ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a"),
+    add("Talkie", [(strings.text("quit"), #selector(NSApplication.terminate(_:)), "q")])
+    add(strings.text("menu.edit"), [
+      (strings.text("menu.undo"), Selector(("undo:")), "z"), (strings.text("menu.redo"), Selector(("redo:")), "Z"),
+      (strings.text("menu.cut"), #selector(NSText.cut(_:)), "x"), (strings.text("menu.copy"), #selector(NSText.copy(_:)), "c"),
+      (strings.text("menu.paste"), #selector(NSText.paste(_:)), "v"), (strings.text("menu.selectAll"), #selector(NSText.selectAll(_:)), "a"),
     ])
-    add([
-      ("Close", #selector(NSWindow.performClose(_:)), "w"),
-      ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+    add(strings.text("menu.window"), [
+      (strings.text("menu.close"), #selector(NSWindow.performClose(_:)), "w"),
+      (strings.text("menu.minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
     ])
     NSApp.mainMenu = bar
   }

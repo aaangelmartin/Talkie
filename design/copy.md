@@ -7,7 +7,6 @@ The source of truth for interface text. English first; Spanish says the same thi
 | When | English | Español |
 |---|---|---|
 | Recording, key held | Listening | Te escucho |
-| Recording, hands-free | Hands-free | Manos libres |
 | Loading the model | Getting ready… | Preparando… |
 | Transcribing | One moment… | Un momento… |
 | Pasted | Pasted | Pegado |
@@ -32,13 +31,13 @@ The source of truth for interface text. English first; Spanish says the same thi
 | Settings | Ajustes |
 | Language | Idioma |
 | Key | Tecla |
-| Hold to talk, tap for hands-free | Mantén para hablar, toca para manos libres |
+| Press to talk, press again to stop | Pulsa para hablar y otra vez para parar |
 | right ⌘ | ⌘ derecho |
 | Microphone | Micrófono |
 | Automatic | Automático |
 | Test | Probar |
 | Test microphone | Probar micrófono |
-| hold right ⌘ | mantén ⌘ derecho |
+| press right ⌘ | pulsa ⌘ derecho |
 | Sounds | Sonidos |
 | Open at login | Abrir al iniciar sesión |
 | See original | Ver original |
@@ -59,6 +58,6 @@ The source of truth for interface text. English first; Spanish says the same thi
 | English | Español |
 |---|---|
 | Push to type. | Pulsa. Habla. Escrito. |
-| Hold the key and say something | Mantén la tecla y di algo |
-| Let go when you finish. Your text will appear below. | Suéltala cuando acabes. Tu texto aparecerá abajo. |
+| Press the key and say something | Pulsa la tecla y di algo |
+| Press it again when you finish. Your text will appear below. | Púlsala otra vez cuando acabes. Tu texto aparecerá abajo. |
 | Skip | Saltar |

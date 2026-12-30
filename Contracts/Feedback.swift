@@ -37,7 +37,6 @@ import Foundation
     switch gesture {
     // A press waits for its release: until then it may be the start of another shortcut.
     case .release, .toggle, .orange:
-      if case .orange = gesture {} else { workspace.handsFree = workspace.capture == .recording }
       if attempt { show(.field) }
       attempt = false
     case .chord: attempt = false
@@ -49,7 +48,6 @@ import Foundation
     if starting {
       attempt = false
       workspace.notice = nil
-      workspace.handsFree = false
       (lost, switched, asleep) = (false, false, false)
     }
     if workspace.capture != capture { workspace.capture = capture }

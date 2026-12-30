@@ -100,7 +100,7 @@ public struct Preferences: Sendable, Codable, Equatable {
   public var interfaceLanguage = InterfaceLanguage.english
   public var sounds = true, openAtLogin = false
   public var triggerDevice: String?
-  public var tapMS = 250, dji = false, literal = false
+  public var dji = false, literal = false
   public var microphone: String?
   public var electron = Set<String>()
   public var excluded = Set<String>(), autoSend = Set<String>()

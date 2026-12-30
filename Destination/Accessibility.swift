@@ -157,6 +157,7 @@ private struct Identity: @unchecked Sendable {
       }
     }
     listen(.default, NSApplication.willTerminateNotification) { $0.revert() }
+    activate()
   }
 
   private func listen(
@@ -180,6 +181,14 @@ private struct Identity: @unchecked Sendable {
     revert()
     self.excluded = excluded
     self.electron = electron
+    activate()
+  }
+
+  /// Electron apps hide their text fields until an assistive app asks for them.
+  private static func isElectron(_ app: NSRunningApplication) -> Bool {
+    guard let frameworks = app.bundleURL?.appendingPathComponent("Contents/Frameworks") else { return false }
+    return FileManager.default.fileExists(
+      atPath: frameworks.appendingPathComponent("Electron Framework.framework").path)
   }
 
   private func allowed(_ bundle: String) -> Bool {
@@ -194,7 +203,8 @@ private struct Identity: @unchecked Sendable {
 
   private func activate() {
     guard !locked, AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
-      let bundle = app.bundleIdentifier, electron.contains(bundle), allowed(bundle),
+      let bundle = app.bundleIdentifier, allowed(bundle),
+      electron.contains(bundle) || Self.isElectron(app),
       activated[app.processIdentifier]?.isTerminated != false
     else { return }
     let pid = app.processIdentifier
@@ -235,7 +245,18 @@ private struct Identity: @unchecked Sendable {
     if notify { changed?(()) }
   }
 
-  func current() -> Field? {
+  /// Apps also announce focus when nothing moved, for example while they build their tree.
+  private func refocused() {
+    if let field, let element, let app = NSWorkspace.shared.frontmostApplication,
+      app.processIdentifier == field.pid,
+      let focused = Reader().child(AXUIElementCreateApplication(field.pid), kAXFocusedUIElementAttribute),
+      CFEqual(element, focused)
+    { return }
+    invalidate()
+  }
+
+  func current() -> Field? { resolve(again: true) }
+  private func resolve(again: Bool) -> Field? {
     guard !locked, AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
       let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
       allowed(bundle)
@@ -255,7 +276,7 @@ private struct Identity: @unchecked Sendable {
           { _, _, _, info in
             guard let info else { return }
             let editor = Unmanaged<SystemEditor>.fromOpaque(info).takeUnretainedValue()
-            MainActor.assumeIsolated { editor.invalidate() }
+            MainActor.assumeIsolated { editor.refocused() }
           }, &watcher) == .success, let watcher,
         AXObserverAddNotification(
           watcher, root, kAXFocusedUIElementChangedNotification as CFString,
@@ -271,8 +292,9 @@ private struct Identity: @unchecked Sendable {
       return nil
     }
     if let element, !CFEqual(element, focused) {
+      // Another field: the old one is gone for good, but this one is a valid destination.
       invalidate()
-      return nil
+      return again ? resolve(again: false) : nil
     }
     element = focused
     if field == nil { field = Field(pid, UUID(), bundle) }

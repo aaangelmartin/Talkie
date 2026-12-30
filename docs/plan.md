@@ -12,7 +12,7 @@ Wave 0 provides a working foundation. Wave 1 is in progress. Parakeet Ultra was 
 
 ## Controls
 
-Right ⌘ provides the complete workflow without DJI. Hold to speak or tap for hands-free. See the [gesture rules](build-plan.md).
+Right ⌘ provides the complete workflow without DJI. Tap to start and tap again to stop. See the [gesture rules](build-plan.md).
 
 The optional DJI Mic 3 supports just two safe button gestures. Holding can power off or pair the microphone. Double-tapping link can change wireless mode.
 

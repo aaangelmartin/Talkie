@@ -169,6 +169,7 @@ import Foundation
           report("error")
         }
       case .close(let id):
+        if let app = coordinator.capture?.field?.bundleID { apps[id] = app }
         status("ready")
         let audio = recorder.finish()
         process(.closed(id, audio))

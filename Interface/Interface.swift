@@ -11,7 +11,7 @@ import SwiftUI
   private var pill: PillController?
   private var menu: Floating?
   private var outside: Any?
-  private let windows = Windows()
+  private let windows: Windows
   private let place = Place()
   private var watch: Watch?
   /// Bring permissions, names and words up to date before a window shows them.
@@ -22,6 +22,7 @@ import SwiftUI
   public init(_ workspace: Workspace = Workspace(), strings: Localization = Localization()) {
     self.workspace = workspace
     self.strings = strings
+    windows = Windows(strings)
     super.init()
     windows.closed = { [weak self] kind in
       guard let self else { return }
@@ -29,7 +30,7 @@ import SwiftUI
         workspace.perform(.practice(false))
         workspace.practice = nil
       }
-      if kind == .settings { workspace.perform(.test(false)) }
+      if kind == .settings || kind == .guide { workspace.perform(.test(false)) }
       if !windows.isAnyOpen {
         NSApp.hide(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in

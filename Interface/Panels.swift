@@ -137,6 +137,7 @@ final class Hosting<Content: View>: NSHostingView<Content> {
     let workspace: Workspace
     let strings: Localization
     let answer: () -> Void
+    let resized: () -> Void
     var body: some View {
       Comfortable {
         if let proposal = shown.proposal {
@@ -146,6 +147,7 @@ final class Hosting<Content: View>: NSHostingView<Content> {
         }
       }
       .fixedSize()
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in resized() }
     }
   }
   init(_ workspace: Workspace, _ strings: Localization) {
@@ -182,18 +184,51 @@ final class Hosting<Content: View>: NSHostingView<Content> {
     if isNew {
       let view = Hosting(rootView: Root(shown: model, workspace: workspace, strings: strings) { [weak self] in
         self?.answer()
+      } resized: { [weak self] in
+        self?.place()
       })
       view.sizingOptions = [.intrinsicContentSize]
       floating = Floating(view, finish: .pillBody, radius: Radius.pill, level: .statusBar)
       floating?.panel.setAccessibilityLabel("Talkie")
     }
+    if isNew { spot = nil }
     floating?.panel.contentView?.layoutSubtreeIfNeeded()
-    floating?.layout { size in
-      // The screen with the focused window. The visible area leaves the Dock free.
-      let screen = NSScreen.main?.visibleFrame ?? .zero
-      return CGPoint(x: (screen.midX - size.width / 2).rounded(), y: screen.minY + Space.s6)
-    }
+    place()
     if isNew { floating?.show(sliding: 8, still: prefersStillness) }
+  }
+  /// Where the pill stands while it is up: the screen with the focused window, above the Dock and
+  /// above whatever another app floats in the same place.
+  private var spot: (screen: NSRect, y: CGFloat)?
+  private func place() {
+    floating?.layout { size in
+      let spot = self.spot ?? {
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        let area = CGRect(
+          x: screen.midX - 170, y: screen.minY + Space.s6, width: 340, height: max(size.height, 66))
+        return (screen, Self.clear(area, below: screen.minY + 220))
+      }()
+      self.spot = spot
+      return CGPoint(x: (spot.screen.midX - size.width / 2).rounded(), y: spot.y)
+    }
+  }
+  private static func clear(_ area: CGRect, below limit: CGFloat) -> CGFloat {
+    let top = NSScreen.screens.first?.frame.maxY ?? 0
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      as? [[String: Any]] ?? []
+    let others: [CGRect] = windows.compactMap { window in
+      guard let layer = window[kCGWindowLayer as String] as? Int, layer > 0,
+        window[kCGWindowOwnerPID as String] as? pid_t != getpid(),
+        (window[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
+        let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+        let frame = CGRect(dictionaryRepresentation: bounds), frame.width < 700, frame.height < 200
+      else { return nil }
+      return CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
+    }
+    var spot = area
+    for other in others.sorted(by: { $0.minY < $1.minY }) where other.intersects(spot) {
+      spot.origin.y = other.maxY + 10
+    }
+    return min(spot.minY, limit)
   }
   private func answer() {
     let notice = workspace.notice

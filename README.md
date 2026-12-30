@@ -22,18 +22,18 @@ Private, lightweight dictation for the Mac. Press a key, talk, and the text land
 |---|---|
 | ![Press.](design/assets/Brand/card-press.jpg) | ![Cleaned up for you.](design/assets/Brand/card-clean.jpg) |
 | **Press and talk.** From the mic, the menu or a key. | **It tidies up.** "Thursday… no, Friday" becomes "Friday". |
-| ![No mic? Hold a key.](design/assets/Brand/card-key.jpg) | ![Nothing leaves your Mac.](design/assets/Brand/card-private.jpg) |
-| **No mic needed.** Hold right ⌘ and use the Mac's own. | **Private.** Speech becomes text on your Mac. |
+| ![No mic? Press a key.](design/assets/Brand/card-key.jpg) | ![Nothing leaves your Mac.](design/assets/Brand/card-private.jpg) |
+| **No mic needed.** Press right ⌘ and use the Mac's own. | **Private.** Speech becomes text on your Mac. |
 
 ![Talkie settings, menu and pill](design/assets/Brand/interface.jpg)
 
 ## What it will do
 
-- **Work in any app**, with the Mac's own microphone or any other. Hold right ⌘ to talk, or tap it for hands-free.
+- **Work in any app**, with the Mac's own microphone or any other. Press right ⌘ to talk and press it again to stop.
 - **Stay on your Mac.** Audio, text and screen context never leave it.
 - **Learn your words** from your vocabulary, your corrections and what is on screen.
 - **Clean up speech:** fillers, self-corrections, lists, numbers and code names.
-- **Use DJI Mic 3 buttons** to start, stop and send. Optional.
+- **Use DJI Mic 3 buttons** over Bluetooth, with no receiver: orange once to start and once to stop, link to send. Optional.
 
 It is designed for Spanish mixed with English technical terms.
 

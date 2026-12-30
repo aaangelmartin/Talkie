@@ -135,8 +135,6 @@ public enum Notice: String, CaseIterable, Sendable {
   public var notice: Notice?
   /// When the current recording began, for the time on the screen.
   public var started: Date?
-  /// The recording goes on without the key held.
-  public var handsFree = false
   /// The real talk key is down.
   public var held = false
   public var testing = false

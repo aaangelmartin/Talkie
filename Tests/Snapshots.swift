@@ -91,7 +91,6 @@ import SwiftUI
         pills.append((name, w))
       }
       pill("holding") { recording($0, seconds: 7) }
-      pill("handsfree") { recording($0, seconds: 42); $0.handsFree = true }
       pill("dji") { recording($0, seconds: 12); $0.devices.link = .connected(epoch: 1) }
       pill("preparing") { $0.queued = 1; $0.delivery = .transcribing; $0.devices.model = .preparing }
       pill("transcribing") { $0.queued = 1; $0.delivery = .transcribing }
@@ -189,13 +188,18 @@ import SwiftUI
       }.frame(width: 550).background { Skin(finish: .plate, shape: Corner(Radius.glass)) })
 
       // Guide.
-      for step in 1...4 {
+      for step in 1...5 {
         let w = workspace(spanish)
         if step == 2 {
           w.devices.grants[.accessibility] = .unasked
           w.devices.model = .downloading(received: 172_000_000, total: 632_314_500)
         }
         if step == 3 {
+          w.testing = true
+          w.preferences.dji = true
+          w.devices.link = .busy
+        }
+        if step == 4 {
           recording(w, seconds: 3)
           w.held = true
         }
@@ -236,4 +240,65 @@ private extension Finish {
     if case .solid(let tint)? = paints.first { return tint.color }
     return .clear
   }
+}
+
+/// `Checks pill`: puts the real pill on screen for three seconds and checks that its window
+/// follows the text. Only for a Mac with someone in front of it.
+@MainActor func pillOnScreen() async throws {
+  let w = Workspace()
+  w.devices.grants = [.microphone: .allowed, .accessibility: .allowed]
+  w.devices.model = .ready
+  let pill = PillController(w, Localization())
+  func frames() -> [CGRect] {
+    (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap {
+      guard $0[kCGWindowOwnerPID as String] as? pid_t == getpid(),
+        let bounds = $0[kCGWindowBounds as String] as? NSDictionary else { return nil }
+      return CGRect(dictionaryRepresentation: bounds)
+    }.sorted { $0.width < $1.width }
+  }
+  func step(_ name: String, _ change: () -> Void) async throws {
+    change()
+    try await Task.sleep(for: .milliseconds(600))
+    guard let state = PillState(w), let frame = frames().first else { fatalError("No pill for \(name)") }
+    let wanted = NSHostingView(rootView: PillView(state: state, workspace: w, strings: Localization())).fittingSize
+    print(name, frame, "wanted", wanted)
+    precondition(abs(frame.width - wanted.width) <= 1 && abs(frame.height - wanted.height) <= 1)
+  }
+  w.started = Date()
+  try await step("holding") { w.capture = .recording }
+  try await step("transcribing") {
+    w.capture = .idle
+    w.queued = 1
+  }
+  try await step("pasted") {
+    w.queued = 0
+    w.notice = .pasted
+  }
+  // A press on the talk key and on a window arrive while another app is in front.
+  func press(_ window: NSWindow, _ point: NSPoint) async throws {
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      window.sendEvent(NSEvent.mouseEvent(
+        with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+      try await Task.sleep(for: .milliseconds(80))
+    }
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  var talks = 0
+  w.perform = { if case .talk = $0 { talks += 1 } }
+  w.notice = nil
+  try await step("clicked") { w.capture = .recording }
+  let panel = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents }.min { $0.frame.width < $1.frame.width }!
+  try await press(panel, NSPoint(x: panel.frame.width - 17, y: 23))
+  precondition(talks == 1, "The talk key ignored a click")
+  let windows = Windows(Localization())
+  var done = false
+  windows.show(.guide, title: "Talkie", size: NSSize(width: 520, height: 577), GuideView(w, Localization(), step: 5) { done = true })
+  try await Task.sleep(for: .milliseconds(500))
+  let guide = NSApp.windows.first { $0.title == "Talkie" && $0.isVisible && $0.styleMask.contains(.titled) }!
+  NSApp.deactivate()
+  try await press(guide, NSPoint(x: 440, y: 30))
+  precondition(done, "The guide ignored a click")
+  windows.close(.guide)
+  withExtendedLifetime(pill) { print("PASS pill window follows its text, and clicks arrive") }
 }

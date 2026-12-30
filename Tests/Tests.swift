@@ -1,3 +1,4 @@
+import AppKit
 import Contracts
 import Core
 import Foundation
@@ -19,6 +20,10 @@ import Persistence
     }
     if CommandLine.arguments.dropFirst().first == "snapshots", let folder = CommandLine.arguments.last {
       return try Snapshots.write(to: URL(fileURLWithPath: folder))
+    }
+    if CommandLine.arguments.last == "pill" {
+      _ = NSApplication.shared
+      return try await pillOnScreen()
     }
     if CommandLine.arguments.last == "interface" {
       try interfaceStateTests()
@@ -174,9 +179,10 @@ import Persistence
     precondition(state.phase == .closing)
     input(.cancel, 302)
     input(.press, 400)
-    input(.release, 650)
-    precondition(state.phase == .closing)
-    input(.cancel, 651)
+    input(.release, 5650)
+    precondition(state.capture != nil && state.phase != .closing)  // Holding is just a slow tap.
+    input(.cancel, 5651)
+    state = Coordinator()
     input(.press, 700)
     input(.chord, 703)
     input(.release, 704)
@@ -271,6 +277,22 @@ import Persistence
         guard case .savedOnly(id)? = effects.first else { fatalError() }
       }
       precondition(state.handle(.pasted(id, .verified), at: 504, field: field).isEmpty)
+    }
+    // The text goes where the cursor is when the user stops. After that, moving away blocks it.
+    for late in [false, true] {
+      var state = Coordinator()
+      let id = UUID()
+      _ = state.handle(.gesture(.toggle), at: 0, field: field, nextID: id)
+      _ = state.handle(.lostFocus, at: 100, field: nil)
+      _ = state.handle(.gesture(.toggle), at: 500, field: other)
+      _ = state.handle(.closed(id, Audio(id, file, 1)), at: 501, field: other)
+      if late { _ = state.handle(.lostFocus, at: 502, field: nil) }
+      let effect = state.handle(.recognized(id, "hello"), at: 503, field: other).first
+      if late {
+        guard case .savedOnly(id)? = effect else { fatalError() }
+      } else {
+        guard case .deliver(id, other, "hello")? = effect else { fatalError() }
+      }
     }
     print("PASS per-app send, confirmation, focus loss and cancellation")
   }

@@ -26,12 +26,11 @@ Meetings are intentionally deferred. History and long audio should accommodate t
 
 | Right ⌘ gesture | Result |
 |---|---|
-| Hold and talk | Stop on release |
-| Tap under 250 ms | Hands-free, tap again to stop |
-| Chord such as ⌘C | Preserve shortcut and discard provisional audio |
+| Tap | Start. Tap again to stop. Holding is just a slow tap |
+| Chord such as ⌘C or ⌘ click | Preserve shortcut and discard provisional audio |
 | Esc | Cancel |
 
-The shortcut is configurable. Tune the provisional 250 ms threshold in the first session. Opening the microphone on key-down protects the first word but may briefly light the microphone indicator during right ⌘C. Try an 80 ms delay if distracting.
+Opening the microphone on key-down protects the first word but may briefly light the microphone indicator during right ⌘C. Try an 80 ms delay if distracting.
 
 Idle link still means Return only with no pending dictations. Ignore events at least 1 s late or from a previous connection.
 

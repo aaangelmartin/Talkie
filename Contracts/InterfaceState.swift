@@ -8,7 +8,7 @@ public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
 }
 extension Preferences {
   private enum CodingKeys: String, CodingKey {
-    case electron, tapMS, dji, literal, microphone, excluded, autoSend, snippets, styles,
+    case electron, dji, literal, microphone, excluded, autoSend, snippets, styles,
       interfaceLanguage,
       sounds, openAtLogin, triggerDevice, onboarded
   }
@@ -16,7 +16,6 @@ extension Preferences {
   public init(from decoder: Decoder) throws {
     self.init()
     let c = try decoder.container(keyedBy: CodingKeys.self)
-    tapMS = try c.decodeIfPresent(Int.self, forKey: .tapMS) ?? tapMS
     dji = try c.decodeIfPresent(Bool.self, forKey: .dji) ?? dji
     literal = try c.decodeIfPresent(Bool.self, forKey: .literal) ?? literal
     microphone = try c.decodeIfPresent(String.self, forKey: .microphone)
@@ -46,6 +45,8 @@ public struct Device: Identifiable, Sendable, Equatable {
 public enum DJILink: Sendable, Equatable {
   case disabled, permissionRequired, searching, connecting
   case connected(epoch: UInt64)
+  /// The mic is there but another app holds its buttons, which take one app at a time.
+  case busy
   case disconnected, failed
 }
 public enum ModelProgress: Sendable, Equatable {

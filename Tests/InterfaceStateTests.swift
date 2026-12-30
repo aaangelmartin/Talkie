@@ -10,9 +10,9 @@ import SwiftUI
 @testable import Interface
 
 @MainActor func interfaceStateTests() throws {
-  var prefs = try JSONDecoder().decode(Preferences.self, from: Data(#"{"tapMS":240}"#.utf8))
+  var prefs = try JSONDecoder().decode(Preferences.self, from: Data(#"{"literal":true}"#.utf8))
   precondition(
-    prefs.tapMS == 240 && prefs.interfaceLanguage == .english && prefs.sounds && !prefs.openAtLogin)
+    prefs.literal && prefs.interfaceLanguage == .english && prefs.sounds && !prefs.openAtLogin)
   prefs.sounds = false
   prefs.openAtLogin = true
   prefs.triggerDevice = "remote"
@@ -160,9 +160,9 @@ import SwiftUI
   }
   await voice.say("Hello there.")
   send(.press)
-  precondition(w.held && w.capture == .recording && !w.handsFree && w.notice == nil)
+  precondition(w.held && w.capture == .recording && w.notice == nil)
   send(.release, at: 100)
-  precondition(!w.held && w.capture == .recording && w.handsFree)
+  precondition(!w.held && w.capture == .recording)
   send(.press, at: 200)
   send(.release, at: 900)
   precondition(w.isBusy)

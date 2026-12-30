@@ -64,8 +64,9 @@ public struct Coordinator: Sendable {
         provisional = capture == nil
         if provisional { begin(nextID, field, now, &effects) }
       case .release:
-        guard let time = down else { break }
-        if !provisional || now - time >= preferences.tapMS { close(&effects) }
+        // A tap starts and the next one stops. How long the key stays down does not matter.
+        guard down != nil else { break }
+        if !provisional { close(field, &effects) }
         down = nil
         provisional = false
       case .chord:
@@ -89,10 +90,10 @@ public struct Coordinator: Sendable {
         } else if time - started < 300 {
           discard(&effects)
         } else {
-          close(&effects)
+          close(field, &effects)
         }
       case .toggle:
-        if capture == nil { begin(nextID, field, now, &effects) } else { close(&effects) }
+        if capture == nil { begin(nextID, field, now, &effects) } else { close(field, &effects) }
       case .link(let generation, let time):
         guard acceptLink(generation, time, now) else { break }
         send(field, idle: true, &effects)
@@ -150,14 +151,14 @@ public struct Coordinator: Sendable {
       awaitingLink = false
       capture?.field = nil
       for i in queue.indices { queue[i].field = nil }
-      if case .sleep = event { close(&effects) }
+      if case .sleep = event { close(nil, &effects) }
     case .interrupted(let id):
       if capture?.id == id {
         capture?.incomplete = true
-        close(&effects)
+        close(field, &effects)
       }
     case .tick:
-      if capture != nil && now - started >= 300000 { close(&effects) }
+      if capture != nil && now - started >= 300000 { close(field, &effects) }
     }
     while let job = queue.first, let text = job.text, !job.pasting {
       guard let target = job.field, target == field else {
@@ -194,8 +195,11 @@ public struct Coordinator: Sendable {
     capture = Job(id: id, field: field)
     effects.append(.open(id))
   }
-  private mutating func close(_ effects: inout [Effect]) {
+  /// The text goes where the cursor is when the user stops, like typing would. From here on,
+  /// losing that field blocks the paste.
+  private mutating func close(_ field: Field?, _ effects: inout [Effect]) {
     guard let job = capture, phase != .closing else { return }
+    if let field, !preferences.excluded.contains(field.bundleID) { capture?.field = field }
     phase = .closing
     effects.append(.close(job.id))
   }
@@ -212,7 +216,7 @@ public struct Coordinator: Sendable {
   private mutating func send(_ field: Field?, idle: Bool, _ effects: inout [Effect]) {
     if capture != nil {
       capture?.send = true
-      close(&effects)
+      close(field, &effects)
     } else if !queue.isEmpty {
       let i = queue.count - 1
       if !queue[i].incomplete { queue[i].send = true }

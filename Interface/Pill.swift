@@ -40,7 +40,7 @@ public struct PillState: Equatable, Sendable {
     lamp = w.lamp
     if w.capture == .recording {
       recording = true
-      text = w.handsFree ? "pill.handsFree" : "pill.listening"
+      text = "pill.listening"
     } else if w.capture == .opening {
       text = "pill.preparing"
       tap = .none
@@ -149,7 +149,7 @@ struct PillView: View {
           if state.recording { Elapsed(since: workspace.started) }
         }
         .id(state.text)
-        .transition(.opacity)
+        .transition(.opacity.animation(comfort.still ? nil : .easeOut(duration: Time.swap)))
         .padding(.horizontal, 14).frame(minHeight: 36)
         .skin(.glass, Corner(Radius.inset))
         .contentShape(Rectangle())
@@ -165,7 +165,6 @@ struct PillView: View {
         .padding(.leading, 3).padding(.trailing, 2)
       }
     }
-    .animation(comfort.still ? nil : .easeOut(duration: Time.swap), value: state.text)
   }
 }
 

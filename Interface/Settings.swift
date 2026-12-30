@@ -306,7 +306,7 @@ struct DJISection: View {
         Switch(label: strings.text("dji"), on: on) { workspace.perform(.dji($0)) }
       }
       if on {
-        Row(strings.text("dji.link"), detail: strings.text(linkKey)) {
+        Row(strings.text("dji.link"), detail: strings.text(workspace.devices.link.key)) {
           if case .connected = workspace.devices.link { Light(lamp: .link) } else { Light(lamp: .off) }
         }
         PermissionRow(permission: .bluetooth, workspace: workspace, strings: strings)
@@ -314,14 +314,18 @@ struct DJISection: View {
     }
     if on {
       Listing(radius: Radius.inset) {
-        Row(strings.text("dji.orange")) { Text(strings.text("dji.orange.does")).type(.body).soft() }
+        Row(strings.text("dji.orange"), detail: strings.text("dji.orange.hold")) { Text(strings.text("dji.orange.does")).type(.body).soft() }
         Row(strings.text("dji.pair")) { Text(strings.text("dji.pair.does")).type(.body).soft() }
       }
     }
   }
-  private var linkKey: String {
-    switch workspace.devices.link {
+}
+
+extension DJILink {
+  var key: String {
+    switch self {
     case .disabled, .searching: "dji.searching"
+    case .busy: "dji.busy"
     case .permissionRequired: "dji.permission"
     case .connecting: "dji.connecting"
     case .connected: "dji.connected"

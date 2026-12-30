@@ -74,7 +74,11 @@ public enum Sequences {
           case .open(let value):
             job = value
             order.append(job)
-          case .close(let value), .savedOnly(let value), .confirm(let value): job = value
+          case .close(let value):
+            job = value
+            // Stopping chooses the field again. Sleep does not.
+            if case .sleep = event {} else { lost.remove(job) }
+          case .savedOnly(let value), .confirm(let value): job = value
           case .recognize(let audio): job = audio.id
           case .discard(let value), .cancel(let value):
             precondition(cancelled.insert(value).inserted, "seed \(seed)")

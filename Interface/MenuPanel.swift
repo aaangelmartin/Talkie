@@ -78,7 +78,7 @@ struct MenuView: View {
       if workspace.capture == .recording {
         HStack(spacing: 12) {
           Meter(levels: workspace.levels, width: 130, height: 36)
-          Text(strings.text(workspace.handsFree ? "pill.handsFree" : "pill.listening")).type(.glassText).fixedSize()
+          Text(strings.text("pill.listening")).type(.glassText).fixedSize()
           Spacer(minLength: 0)
           Elapsed(since: workspace.started)
         }
@@ -127,7 +127,7 @@ struct MenuView: View {
         } label: {
           Text(strings.text(workspace.capture == .recording ? "stop" : "talk"))
           if workspace.capture != .recording {
-            Text(strings.text("holdKey")).type(Style.caption.sized(11, line: 14, weight: 500)).soft()
+            Text(strings.text("pressKey")).type(Style.caption.sized(11, line: 14, weight: 500)).soft()
           }
         }
         .disabled(busy && workspace.capture != .recording)

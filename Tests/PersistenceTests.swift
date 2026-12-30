@@ -110,12 +110,12 @@ private func interrupt() -> Never {
       old,
       """
       CREATE TABLE records(kind TEXT,id TEXT,body BLOB,PRIMARY KEY(kind,id));
-      INSERT INTO records VALUES('settings','v1','{"tapMS":222}');
+      INSERT INTO records VALUES('settings','v1','{"literal":true}');
       """, nil, nil, nil) == SQLITE_OK)
   sqlite3_close(old)
   let db = try History(path)
   let prefs = try db.preferences()
-  precondition(prefs.tapMS == 222)
+  precondition(prefs.literal)
   let term = Term("example", source: .manual, spoken: ["sample"])
   try db.upsert(term)
   let persisted = try History(path).terms()
