@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app=.build/Talkie.app
+identity=$(security find-identity -p codesigning | awk '/"Talkie Local Signing"/ { print $2; exit }')
+identity=${TALKIE_SIGN:-${identity:--}}
+for path in "$app/Contents/XPCServices/SpeechHelper.xpc" "$app"; do
+  codesign --force --timestamp=none --sign "$identity" "$path"
+done
+codesign --verify --deep --strict --verbose=2 "$app"
+codesign -dv "$app" 2>&1 | grep -E 'Authority|Signature|Identifier'

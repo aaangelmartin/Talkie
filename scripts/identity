@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+name="Talkie Local Signing"
+keychain=$(security default-keychain -d user | tr -d '"')
+keychain=$(echo "$keychain" | sed 's/^ *//')
+if security find-certificate -c "$name" "$keychain" >/dev/null 2>&1; then
+  echo "Existing certificate left untouched."
+  exit 0
+fi
+umask 077
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cat > "$dir/config" <<CONFIG
+[req]
+distinguished_name=subject
+prompt=no
+x509_extensions=signing
+[subject]
+CN=$name
+[signing]
+basicConstraints=critical,CA:false
+keyUsage=critical,digitalSignature
+extendedKeyUsage=critical,codeSigning
+subjectKeyIdentifier=hash
+CONFIG
+/usr/bin/openssl req -config "$dir/config" -x509 -newkey rsa:3072 -nodes -days 3650 \
+  -keyout "$dir/key" -out "$dir/cert" 2>/dev/null
+password=$(/usr/bin/openssl rand -hex 24)
+/usr/bin/openssl pkcs12 -export -in "$dir/cert" -inkey "$dir/key" -name "$name" \
+  -passout "pass:$password" -out "$dir/identity.p12"
+security import "$dir/identity.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign

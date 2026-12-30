@@ -1,0 +1,47 @@
+import AVFoundation
+import Contracts
+import Foundation
+
+enum Probe {
+  static func run(_ args: [String]) async throws {
+    let model = args.count > 2 ? URL(fileURLWithPath: args[2]) : nil
+    let idle = args.count > 4 ? Int(args[4]) ?? 60 : 60
+    let client = SpeechClient(model: model)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".pcm")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var count = 1
+    if model != nil {
+      let input = try AVAudioFile(forReading: URL(fileURLWithPath: args[3]))
+      guard input.processingFormat.sampleRate == 16000, input.processingFormat.channelCount == 1,
+        let buffer = AVAudioPCMBuffer(
+          pcmFormat: input.processingFormat, frameCapacity: AVAudioFrameCount(input.length))
+      else { throw CocoaError(.fileReadCorruptFile) }
+      try input.read(into: buffer)
+      count = Int(buffer.frameLength)
+      try Data(bytes: buffer.floatChannelData![0], count: count * 4).write(to: file)
+    }
+    let start = ContinuousClock.now
+    let first = try await client.call(Request(model: model, idleSeconds: idle))
+    print("XPC ready", start.duration(to: .now), first.pid, first.memory)
+    let request = Request(model: model, audio: Audio(UUID(), file, count), idleSeconds: idle)
+    let before = try await client.call(request)
+    guard let text = before.transcript?.plain, !text.isEmpty, before.pid == first.pid else {
+      throw CocoaError(.coderReadCorrupt)
+    }
+    print("Nonempty transcript", before.memory)
+    guard kill(before.pid, SIGKILL) == 0 else { throw CocoaError(.xpcConnectionInvalid) }
+    let after = try await client.call(request)
+    guard after.pid != before.pid, after.transcript == before.transcript else {
+      throw CocoaError(.xpcConnectionInterrupted)
+    }
+    print("Recovered", after.pid, after.memory)
+    let timer = ContinuousClock.now
+    while kill(after.pid, 0) == 0 && timer.duration(to: .now) < .seconds(idle + 5) {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    guard kill(after.pid, 0) != 0, timer.duration(to: .now) >= .milliseconds(idle * 1000 - 100)
+    else { throw CocoaError(.xpcConnectionInvalid) }
+    print("Idle exit", timer.duration(to: .now))
+  }
+}

@@ -71,7 +71,7 @@ public struct Context: Sendable, Equatable {
   public init() {}
 }
 public enum Paste: Sendable { case blocked, unverified, verified }
-public struct Correction: Sendable, Equatable {
+public struct Correction: Sendable, Codable, Equatable {
   public let id: UUID
   public let before, after: String
   public let undo: Bool

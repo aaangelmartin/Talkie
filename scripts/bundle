@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ${1:-} != --built ]]; then scripts/build; fi
+app=.build/Talkie.app/Contents
+helper=$app/XPCServices/SpeechHelper.xpc/Contents
+rm -rf .build/Talkie.app
+mkdir -p "$helper/MacOS" "$app/MacOS" "$app/Resources"
+cp .build/release/Talkie "$app/MacOS/"
+cp .build/release/SpeechHelper "$helper/MacOS/"
+for locale in Interface/*.lproj; do
+  if [[ -d $locale ]]; then cp -R "$locale" "$app/Resources/"; fi
+done
+write_info() {
+cat > "$1/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>$2</string>
+<key>CFBundleName</key><string>$2</string>
+<key>CFBundleIdentifier</key><string>com.aaangelmartin.talkie$3</string>
+<key>CFBundlePackageType</key><string>$4</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+$5
+</dict></plist>
+PLIST
+plutil -lint "$1/Info.plist"
+}
+write_info "$helper" SpeechHelper .SpeechHelper 'XPC!' '<key>XPCService</key><dict><key>ServiceType</key><string>Application</string></dict>'
+write_info "$app" Talkie '' APPL '<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Record your dictation locally.</string>
+<key>NSAccessibilityUsageDescription</key><string>Detect the shortcut and paste into the focused field.</string>'
+scripts/sign
