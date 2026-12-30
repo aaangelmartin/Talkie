@@ -144,6 +144,7 @@ public struct Words: TextEngine {
 }
 @MainActor public final class Memory: Store {
   private var entries = [Entry](), prefs = Preferences(), votes = [Correction]()
+  private var saved = [String: Term]()
   public init() {}
   public func save(_ entry: Entry) {
     entries.removeAll { $0.audio.id == entry.audio.id }
@@ -152,7 +153,25 @@ public struct Words: TextEngine {
   public func history() -> [Entry] { entries }
   public func learn(_ correction: Correction) { votes.append(correction) }
   public func corrections() -> [Correction] { votes }
-  public func vocabulary() -> [String] { Learned(votes).words.sorted() }
+  public func vocabulary() -> [String] { terms().map(\.word) }
+  public func terms() -> [Term] {
+    let policy = Learned(votes)
+    let learned = policy.words.filter { saved[$0] == nil }.map { word in
+      Term(word, source: .learned, spoken: policy.rules.filter { $0.text == word }.map {
+        $0.heard.joined(separator: " ")
+      })
+    }
+    return (saved.values + learned).sorted { $0.word < $1.word }
+  }
+  public func upsert(_ term: Term) { saved[term.word] = term }
+  public func remove(_ word: String) {
+    saved[word] = nil
+    votes += Learned.forgetting(word, in: votes)
+  }
+  public func clear() -> [UUID] {
+    defer { entries = [] }
+    return entries.map(\.audio.id)
+  }
   public func preferences() -> Preferences { prefs }
   public func update(_ preferences: Preferences) { prefs = preferences }
 }
