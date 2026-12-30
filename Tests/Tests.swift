@@ -11,6 +11,7 @@ import Persistence
       try crashChild()
       exit(99)
     }
+    if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
       try await contracts()
       try await sessionTests()
@@ -22,6 +23,7 @@ import Persistence
       try interfaceStateTests()
       try persistenceTests()
       print("PASS contracts and SQLite")
+      LanguageTests.run()
     }
     boundaries()
     deliveryPolicy()
