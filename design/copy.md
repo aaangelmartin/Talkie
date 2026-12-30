@@ -12,7 +12,7 @@ The source of truth for interface text. English first; Spanish says the same thi
 | Pasted | Pasted | Pegado |
 | Sent | Sent | Enviado |
 | Needs a tap to send | Tap again to send | Toca otra vez para enviar |
-| Could not paste | Saved to history | Guardado en el historial |
+| Could not paste | Copied · paste it with ⌘V | Copiado · pégalo con ⌘V |
 | Cancelled | Cancelled | Cancelado |
 | No voice | I didn't hear you | No te he oído |
 | Microphone lost | Mic disconnected · saved | Micro desconectado · guardado |

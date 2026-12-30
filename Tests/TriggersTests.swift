@@ -108,6 +108,16 @@ import Triggers
     precondition(feed(rec, 900) == [.orange(epoch: 2, ms: 900)])
 
     // Constructed from the MicPilot channel 12 layout.
+    // The stop we ask for is not a press, but the next change is.
+    let ask = ButtonStream.stopRecording(sequence: 0x0201)
+    precondition(ask.count == 22 && ask[3] == 0xfc && ask[6...7].elementsEqual([1, 2]) && ask[16...19].elementsEqual([2, 0, 1, 0]))
+    func orange(_ on: UInt8, _ n: UInt8) -> [UInt8] { [0xaa, 0x40, 10, 1, 128, 7, 7, n, 0x19, n, 6, 1, on, 0xa5] }
+    var light = ButtonStream(.rfcomm, epoch: 2)
+    precondition(light.feed(orange(1, 1), epoch: 2, ms: 1000, now: 1000).count == 1 && light.state == true)
+    light.expectStop(at: 5000)
+    precondition(light.feed(orange(0, 2), epoch: 2, ms: 5200, now: 5200).isEmpty && light.state == false)
+    precondition(light.feed(orange(1, 3), epoch: 2, ms: 7000, now: 7000).count == 1)
+    precondition(light.feed(orange(0, 4), epoch: 2, ms: 9000, now: 9000).count == 1)
     stream = ButtonStream(.rfcomm, epoch: 2)
     let link = hex("aa 40 0a 01 80 07 07 34 19 12 0f 01 01 a5")
     let start = hex("aa 40 0a 01 80 07 07 35 19 13 06 01 01 a5")

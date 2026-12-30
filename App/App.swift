@@ -357,6 +357,7 @@ private final class Application: NSApplication {
     session.sound = { [weak self] in
       if self?.preferences.sounds == true { StartCue.play($0) }
       self?.feedback.tone($0)
+      if $0 == .cancel { self?.remote.stopRecording() }
     }
     session.pending = { [weak self] in self?.keyboard.pending = $0 }
     session.level = { [weak self] in self?.workspace.level = $0 }
@@ -366,6 +367,8 @@ private final class Application: NSApplication {
       if self?.stale == true { DispatchQueue.main.async { self?.restartSession() } }
     }
     session.saved = { [weak self] in self?.feedback.saved($0) }
+    // With nowhere to type, the words wait on the clipboard as well as in the history.
+    session.unpasted = { [weak self] in _ = self?.copy($0) }
     session.proposal = { [weak self] in self?.workspace.proposal = $0 }
     session.progress = { [weak self] in self?.live.model($0) }
     self.session = session

@@ -63,7 +63,7 @@ public struct PillState: Equatable, Sendable {
       case .undeletable, .field, .unsaved, .rewriteTimeout, .rewriteLength, .rewriteUnavailable:
         (icon, stays) = ("exclamationmark.triangle", 2.5)
       case .confirm: (icon, tap) = ("return", .send)
-      case .saved: icon = "clock"
+      case .saved: (icon, stays) = ("square.on.square", 4)
       case .disconnected: (icon, lamp) = ("exclamationmark.triangle", .off)
       case .microphone, .untranscribed, .model: icon = "exclamationmark.triangle"
       }

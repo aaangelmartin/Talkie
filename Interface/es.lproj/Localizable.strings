@@ -42,7 +42,7 @@
 "pill.pasted" = "Pegado";
 "pill.sent" = "Enviado";
 "pill.confirm" = "Toca otra vez para enviar";
-"pill.saved" = "Guardado en el historial";
+"pill.saved" = "Copiado · pégalo con ⌘V";
 "pill.cancelled" = "Cancelado";
 "pill.silence" = "No te he oído";
 "pill.disconnected" = "Micro desconectado · guardado";

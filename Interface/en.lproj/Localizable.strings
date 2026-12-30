@@ -42,7 +42,7 @@
 "pill.pasted" = "Pasted";
 "pill.sent" = "Sent";
 "pill.confirm" = "Tap again to send";
-"pill.saved" = "Saved to history";
+"pill.saved" = "Copied · paste it with ⌘V";
 "pill.cancelled" = "Cancelled";
 "pill.silence" = "I didn’t hear you";
 "pill.disconnected" = "Mic disconnected · saved";

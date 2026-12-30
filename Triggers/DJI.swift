@@ -1,6 +1,9 @@
 import Contracts
 import CoreBluetooth
 import IOBluetooth
+import OSLog
+
+private let log = Logger(subsystem: "com.aaangelmartin.talkie", category: "microphone")
 
 @MainActor public final class DJITrigger: RemoteTrigger {
   private var transport: Connection?
@@ -22,6 +25,7 @@ import IOBluetooth
     didSet { if blocked != oldValue { onBlocked?(blocked) } }
   }
   public private(set) var duplicates = 0
+  private var answers = 0
 
   public init(backend: DJIBackend = .rfcomm) { self.backend = backend }
   public func start(_ emit: @escaping Sink<Gesture>) throws {
@@ -66,8 +70,20 @@ import IOBluetooth
     emit?(.connected(epoch))
     if source === transport { connected = true }
   }
+  /// A cancelled dictation leaves the microphone recording on its own, with its red light on.
+  /// Under test on Mic 3: whatever it answers goes to the log, and nothing else depends on it.
+  public func stopRecording() {
+    guard connected, backend == .rfcomm, stream?.state == true else { return }
+    stream?.expectStop(at: uptimeMS)
+    answers = 12
+    transport?.send(ButtonStream.stopRecording(sequence: UInt16(truncatingIfNeeded: uptimeMS)))
+  }
   fileprivate func received(_ bytes: [UInt8], from source: Connection, at ms: Int) {
     guard source === transport, connected, var parser = stream else { return }
+    if answers > 0 {
+      answers -= 1
+      log.notice("answer \(bytes.map { String(format: "%02x", $0) }.joined(), privacy: .public)")
+    }
     let before = parser.duplicates
     let events = parser.feed(bytes, epoch: epoch, ms: ms, now: uptimeMS)
     duplicates += parser.duplicates - before
@@ -126,6 +142,11 @@ private var uptimeMS: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
     if let peripheral { manager?.cancelPeripheralConnection(peripheral) }
     peripheral = nil
     manager = nil
+  }
+  func send(_ bytes: [UInt8]) {
+    var data = bytes
+    let status = channel?.writeSync(&data, length: UInt16(data.count)) ?? kIOReturnNotOpen
+    log.notice("asked to stop, status \(status), \(bytes.map { String(format: "%02x", $0) }.joined(), privacy: .public)")
   }
   func fail() { owner?.lost(self) }
   func ready() { timeout?.cancel(); owner?.ready(self) }

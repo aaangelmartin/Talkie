@@ -89,7 +89,7 @@ import SwiftUI
     w.notice = notice
     precondition(PillState(w)?.recording == false)
   }
-  for (notice, stays) in [(Notice.pasted, 0.9), (.cancelled, 0.9), (.confirm, nil), (.saved, nil), (.disconnected, nil)] {
+  for (notice, stays) in [(Notice.pasted, 0.9), (.cancelled, 0.9), (.confirm, nil), (.saved, 4), (.disconnected, nil)] {
     w.notice = notice
     precondition(PillState(w)?.stays == stays)
   }
@@ -174,6 +174,8 @@ import SwiftUI
     let end = ContinuousClock.now + .seconds(3)
     while w.queued > 0 && w.proposal == nil && ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(2)) }
   }
+  var handed = [String]()
+  session.unpasted = { handed.append($0) }
   await voice.say("Hello there.")
   send(.press)
   precondition(w.held && w.capture == .recording && w.notice == nil)
@@ -229,6 +231,7 @@ import SwiftUI
   editor.field = Field(43, UUID(), "other")
   try await settle()
   precondition(w.notice == .saved && w.history.first?.outcome == .switched)
+  precondition(handed == ["Keep this."], "\(handed)")  // And only what was not typed.
 
   send(.toggle, at: 5000)
   microphone.prepareForSleep()

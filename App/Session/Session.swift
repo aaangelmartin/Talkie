@@ -34,6 +34,10 @@ import Foundation
   private var prefixes = [UUID: Task<Void, Never>]()
   private var advanced = [UUID: Int]()
   private var sounded: UUID?, clicked: UUID?
+  /// Dictated text on its way, so it can be handed over if it finds no field.
+  private var texts = [UUID: String]()
+  /// Text that could not be typed anywhere.
+  public var unpasted: Sink<String> = { _ in }
   public func replaceEngine(_ next: any TextEngine) { engine = next }
   public var pending: Sink<Bool> = { _ in }
   /// What starts a dictation controls it. The pill and its buttons always work.
@@ -196,7 +200,7 @@ import Foundation
         Task { await speech.cancel(id) }
         status("ready")
       case .cancel(let id):
-        commands[id] = nil
+        (commands[id], texts[id]) = (nil, nil)
         status("ready")
         play(.cancel)
         clear(id)
@@ -231,13 +235,17 @@ import Foundation
             }
             let sending = coordinator.queue.first?.send == true && !preferences.askFirst.contains(field.bundleID)
             if result != .blocked && !((result == .verified || result == .taken) && sending) { play(.done) }
+            if result != .blocked { texts[id] = nil }
             process(.pasted(id, result))
           }
         }
       case .pressReturn(let field): target.pressReturn(in: field); play(.sent)
       case .enter(let id, let field):
         if id != nil && !preferences.askFirst.contains(field.bundleID) { target.enter(field); play(.sent) }
-      case .savedOnly(let id): commands[id] = nil; status("saved")
+      case .savedOnly(let id):
+        commands[id] = nil
+        if let text = texts.removeValue(forKey: id) { unpasted(text) }
+        status("saved")
       case .confirm: status("confirm")
       }
     }
@@ -287,6 +295,7 @@ import Foundation
         try store.save(entry)
         saved(entry)
         if case .text = intent {
+          texts[id] = entry.text
           process(.recognized(id, entry.text))
         } else if audio.incomplete {
           status("saved")
