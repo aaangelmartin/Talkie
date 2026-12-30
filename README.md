@@ -2,9 +2,11 @@
 
 # Talkie
 
+**Push to type.**
+
 Private, lightweight dictation for the Mac. Press a key, talk, and the text lands at your cursor.
 
-> **Status: design.** There is no app to install yet. The first release will be v0.1.0.
+> **In development.** Wave 0 runs locally. Wave 1 is in progress. Hardware and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
 
 ## What it will do
 
@@ -26,15 +28,15 @@ It is designed for Spanish mixed with English technical terms.
 
 These are design goals, not results.
 
-## Design documents (in Spanish)
+## Design documents
 
 - [Plan](docs/plan.md): what it does and why
-- [Architecture](docs/arquitectura.md): how it works, with measurements
-- [Build plan](docs/construccion.md): how v0.1.0 gets built and what must pass before release
-- [Test phrases](docs/frases.md)
+- [Architecture](docs/architecture.md): how it works, with measurements
+- [Build plan](docs/build-plan.md): how v0.1.0 gets built and what must pass before release
+- [Test phrases](docs/test-phrases.md)
 
 ## License
 
-[Apache 2.0](LICENSE). The planned speech model, Parakeet Ultra, has its own license (CC BY 4.0).
+[Apache 2.0](LICENSE). The speech model, Parakeet Ultra, has its own license (CC BY 4.0).
 
 Talkie is an independent project. It is not affiliated with DJI or with other products named Talkie.

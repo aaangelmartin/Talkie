@@ -1,0 +1,40 @@
+# Developing Talkie
+
+Use Apple Silicon, macOS 26+ and Command Line Tools with Swift 6.2+. Run commands from the repository root. SwiftPM needs network access on first use. Only SpeechHelper links FluidAudio, with optional traits disabled.
+
+```sh
+scripts/check build
+scripts/check states
+scripts/check sign
+scripts/check strings
+scripts/check privacy
+```
+
+Build compiles release binaries, tests them and assembles `.build/Talkie.app`. States repeats 10,000 simulated sequences. Sign verifies both processes. For individual steps use `scripts/build`, `scripts/test`, `scripts/bundle` or `scripts/sign`. Tests use active release preconditions and require no XCTest, microphone, permissions or model. The default ad hoc signature checks integrity. Permission continuity requires a separate update test.
+
+Strings compares English and Spanish keys. Privacy screens source files for suspicious names, binary content, personal paths and keys. Review text manually too. Neither check can establish that arbitrary prose is safe. Run all automated gates with `scripts/check`. The `release` subcommand deliberately blocks publication pending the remaining [gates](build-plan.md).
+
+## Local probes without a microphone
+
+```sh
+app=.build/Talkie.app/Contents/MacOS/Talkie
+"$app" --idle
+"$app" --probe
+"$app" --probe "$MODEL" "$WAV" 60
+```
+
+Use a compiled Parakeet Ultra directory and mono 16 kHz WAV. The first command measures idle memory with the shortcut disabled. The others use fixed text and local recognition respectively. Both kill their own helper, require a different PID and identical nonempty results, then wait for exit. The last argument sets idle seconds. No transcript is printed. Benchmark without concurrent builds.
+
+## Supervised session
+
+1. Create a signing identity once with `scripts/identity`. Existing identities are preserved. The development Mac already has one. Only with the user present, run `TALKIE_SIGN="Talkie Local Signing" scripts/sign` and review `scripts/check sign`. Stop if Keychain needs intervention. Leave system trust unchanged.
+2. Run `scripts/model "$MODEL"` and `scripts/install`. The model is staged and verified against SHA-256 before registration. The installer refuses to overwrite an existing app.
+3. Open Talkie. Grant microphone and Accessibility access through the menu, quit and reopen. Start in an empty TextEdit document. Test holding right ⌘, tapping for less than 250 ms, tapping again, ⌘C, Esc, focus changes and right ⌘ with Return. Check the paste before manually sending.
+4. Test the Mac microphone and then DJI as default input. Measure first-word retention and the 20 phrases on each. The base app has no Bluetooth support. Use a separate rig for DJI buttons.
+5. Verify permission continuity on update with the same identity.
+
+## Integration
+
+See `Contracts/Contracts.swift`, v1.1 additions in `Contracts/InterfaceState.swift`, XPC messages in `Contracts/Wire.swift` and simulators in `Harness/`. The integrator owns contracts, package, SQLite and scripts. Adapters live in separate folders. `Core/Coordinator.handle` takes monotonic milliseconds. Each capture has its own UUID. The host saves before notifying the coordinator. Focus loss permanently invalidates earlier destinations.
+
+Audio is 16 kHz mono little-endian Float32 PCM. Read only the committed prefix. Test with synthetic data. Under `~/Library/Application Support/Talkie`, SQLite uses WAL and migrates legacy records transactionally. Startup and periodic maintenance find orphan PCM for explicit retry and purge audio at 24 hours. History survives audio removal. The temporary paste adapter replaces the clipboard and cannot verify insertion or send automatically. The menu flags errors. Visible history, retry controls and clipboard restoration are pending.
