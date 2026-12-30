@@ -11,12 +11,17 @@ import Session
   for tone in Tone.allCases {
     let samples = tone.samples()
     precondition(samples.count < 14400 && samples.first == 0 && samples.last == 0)
-    for (i, hz) in tone.notes.enumerated() {
-      let note = samples[(i*3840)..<((i+1)*3840)]
-      let crossings = zip(note,note.dropFirst()).filter { $0 <= 0 && $1 > 0 }.count
-      precondition(abs(Double(crossings) - hz * 0.08) <= 1)
-    }
+    let peak = samples.map { abs(Int($0)) }.max() ?? 0
+    precondition((6000...6500).contains(peak) && samples == tone.samples())
+    // Contacts and static, never a note: no steady pitch survives half a cue later.
+    let late = samples.dropFirst(samples.count / 3).prefix(1440).map(Double.init)
+    let power = late.reduce(0) { $0 + $1 * $1 }
+    let echo = (55..<240).map { lag in
+      zip(late, late.dropFirst(lag)).reduce(0) { $0 + $1.0 * $1.1 }
+    }.max() ?? 0
+    precondition(tone == .error || tone == .cancel || echo < power * 0.8)
   }
+  precondition(Set(Tone.allCases.map { $0.samples() }).count == Tone.allCases.count)
   do {
     _ = try await LocalRewrite.bounded(timeout: .milliseconds(5)) {
       try await Task.sleep(for: .seconds(30))

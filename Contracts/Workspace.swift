@@ -1,23 +1,72 @@
 import Foundation
 import Observation
 
+/// The five cues are the walkie itself: contacts closing and radio static. No notes.
 public enum Tone: CaseIterable, Sendable {
   case start, done, sent, cancel, error
-  public var notes: [Double] {
+  enum Part {
+    /// A key or relay: a short dull knock and the contact on top. Pitch 1 is the talk key.
+    case click(at: Double, pitch: Double, gain: Double)
+    /// Static through a radio band whose centre moves between two frequencies.
+    case hiss(at: Double, length: Double, from: Double, to: Double, gain: Double)
+  }
+  var parts: [Part] {
     switch self {
-    case .start: [740]
-    case .done: [880,660]
-    case .sent: [880,990,1320]
-    case .cancel: [440,330]
-    case .error: [220,220]
+    case .start:
+      [.click(at: 0, pitch: 1, gain: 1), .click(at: 0.019, pitch: 1.7, gain: 0.55),
+        .hiss(at: 0.032, length: 0.045, from: 1500, to: 1500, gain: 0.3)]
+    case .done:
+      [.hiss(at: 0, length: 0.07, from: 1500, to: 1100, gain: 0.45),
+        .click(at: 0.066, pitch: 1.25, gain: 0.8)]
+    case .sent:
+      [.click(at: 0, pitch: 1, gain: 0.8), .hiss(at: 0.02, length: 0.13, from: 500, to: 2600, gain: 0.5),
+        .click(at: 0.15, pitch: 1.6, gain: 1)]
+    case .cancel:
+      [.click(at: 0, pitch: 1, gain: 0.8), .click(at: 0.085, pitch: 0.62, gain: 0.9)]
+    case .error:
+      [.click(at: 0, pitch: 0.55, gain: 1), .click(at: 0.14, pitch: 0.55, gain: 1)]
     }
   }
+  /// 48 kHz mono, always the same samples. Under 0.3 s.
   public func samples() -> [Int16] {
-    notes.flatMap { hz in
-      (0..<3840).map { i in
-        let envelope = min(1.0, Double(min(i,3839-i))/480)
-        return Int16(3500 * envelope * sin(2 * Double.pi * hz * Double(i)/48000))
+    let rate = 48000.0
+    var mix = [Double](repeating: 0, count: Int(0.29 * rate))
+    var seed: UInt32 = 7
+    func noise() -> Double {
+      seed = seed &* 1_664_525 &+ 1_013_904_223
+      return Double(seed >> 8) / Double(1 << 23) - 1
+    }
+    for part in parts {
+      // State-variable band pass: cheap, and its centre can move.
+      var low = 0.0, band = 0.0
+      func pass(_ input: Double, _ centre: Double, _ width: Double) -> Double {
+        let f = 2 * sin(Double.pi * min(centre, 7000) / rate)
+        low += f * band
+        band += f * (input - low - width * band)
+        return band * width
       }
+      switch part {
+      case .click(let at, let pitch, let gain):
+        let start = Int(at * rate)
+        for i in 0..<Int(0.06 * rate) where start + i < mix.count {
+          let t = Double(i) / rate, rise = min(1, t / 0.0004)
+          let contact = pass(noise(), 2100 * pitch, 0.9) * exp(-t * 150)
+          let knock = sin(2 * .pi * 165 * pitch * t) * exp(-t * 75)
+          mix[start + i] += gain * rise * (1.5 * contact + 0.5 * knock)
+        }
+      case .hiss(let at, let length, let from, let to, let gain):
+        let start = Int(at * rate), count = Int(length * rate)
+        for i in 0..<count where start + i < mix.count {
+          let x = Double(i) / Double(count), edge = min(1, Double(min(i, count - i)) / 190)
+          mix[start + i] += gain * edge * pass(noise(), from * pow(to / from, x), 0.7)
+        }
+      }
+    }
+    let end = (mix.lastIndex { abs($0) > 0.002 } ?? 0) + 1
+    let peak = mix.reduce(0) { max($0, abs($1)) }
+    return mix[..<end].enumerated().map { i, value in
+      let edge = min(1, Double(min(i, end - 1 - i)) / 48)
+      return Int16(6500 * edge * value / max(peak, 0.001))
     }
   }
 }

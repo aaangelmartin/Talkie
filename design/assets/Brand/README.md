@@ -13,3 +13,4 @@ The body is modelled in millimetres after `MicThree.py` from Misakago/dji-vibe-m
 - `menubar-idle.svg` and `menubar-recording.svg`: menu bar, `ink`; the second has a `rec` dot.
 - `banner.jpg`: top of the README. `social-card.jpg`: 1280 × 640 card for shared links, set in the repository settings.
 - `intro.mp4`: 26 s presentation video at 720p. The soundtrack is original, built from key taps, relays and radio static; the voices are synthetic, made with Kokoro (Apache 2.0).
+- `intro.webp`: silent, smaller loop of the film for the README. `card-*.jpg`: four frames from it. `interface.jpg`: settings, menu and pill drawn by the app with sample text.

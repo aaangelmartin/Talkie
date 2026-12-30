@@ -8,9 +8,24 @@
 
 Private, lightweight dictation for the Mac. Press a key, talk, and the text lands at your cursor.
 
+<a href="design/assets/Brand/intro.mp4"><img src="design/assets/Brand/intro.webp" alt="Your mic turns into a walkie-talkie for your Mac" width="100%"></a>
+
+<sub><a href="design/assets/Brand/intro.mp4">Watch it with sound</a></sub>
+
 </div>
 
 > **In development.** The engine and the interface are built and tested without hardware. Real microphones, permissions and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
+
+## How it works
+
+| | |
+|---|---|
+| ![Press.](design/assets/Brand/card-press.jpg) | ![Cleaned up for you.](design/assets/Brand/card-clean.jpg) |
+| **Press and talk.** From the mic, the menu or a key. | **It tidies up.** "Thursday… no, Friday" becomes "Friday". |
+| ![No mic? Hold a key.](design/assets/Brand/card-key.jpg) | ![Nothing leaves your Mac.](design/assets/Brand/card-private.jpg) |
+| **No mic needed.** Hold right ⌘ and use the Mac's own. | **Private.** Speech becomes text on your Mac. |
+
+![Talkie settings, menu and pill](design/assets/Brand/interface.jpg)
 
 ## What it will do
 
