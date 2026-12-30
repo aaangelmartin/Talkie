@@ -6,6 +6,11 @@ import Synchronization
 
 // AX references are immutable identities. Each reader has its own absolute deadline.
 struct Reader {
+  static func nearbyRange(count: Int, cursor: Int?, terminal: Bool) -> NSRange {
+    let start = terminal ? max(0, count - 4000) : max(0, min(count, cursor ?? count) - 1024)
+    return NSRange(location: start, length: min(count - start, terminal ? 4000 : 2048))
+  }
+
   let end: ContinuousClock.Instant
   init(_ end: ContinuousClock.Instant = .now + .milliseconds(40)) { self.end = end }
 
@@ -68,6 +73,11 @@ struct Reader {
     return value as? String
   }
 
+  private func selectedText(_ element: AXUIElement) -> String? {
+    guard safe(element) else { return nil }
+    return get(element, kAXSelectedTextAttribute) as? String
+  }
+
   func context(_ field: Field, _ element: AXUIElement) -> Context {
     let root = AXUIElementCreateApplication(field.pid)
     guard let focused = child(root, kAXFocusedUIElementAttribute), CFEqual(focused, element),
@@ -76,16 +86,15 @@ struct Reader {
     var result = Context()
     let selection = range(focused)
     if let selection, selection.length > 0, selection.length <= 65536,
-      let text = string(focused, selection), text.utf16.count == selection.length
+      let text = string(focused, selection) ?? selectedText(focused),
+      text.utf16.count == selection.length, range(focused) == selection
     {
       result.selection = text
     }
     let terminal = ["com.apple.Terminal", "com.mitchellh.ghostty", "com.googlecode.iterm2"]
       .contains(field.bundleID)
     if let count = get(focused, kAXNumberOfCharactersAttribute) as? Int, count >= 0 {
-      let start =
-        terminal ? max(0, count - 4000) : max(0, min(count, selection?.location ?? count) - 1024)
-      let span = NSRange(location: start, length: min(count - start, terminal ? 4000 : 2048))
+      let span = Self.nearbyRange(count: count, cursor: selection?.location, terminal: terminal)
       result.nearby = string(focused, span) ?? ""
       if !terminal, let visible = range(focused, kAXVisibleCharacterRangeAttribute),
         NSMaxRange(visible) <= count
@@ -98,8 +107,12 @@ struct Reader {
     if let window = child(root, kAXFocusedWindowAttribute),
       let title = get(window, kAXTitleAttribute) as? String
     {
-      result.window = [title, result.window].filter { !$0.isEmpty }.joined(separator: "\n")
+      result.window = [String(title.prefix(512)), result.window].filter { !$0.isEmpty }.joined(
+        separator: "\n")
     }
+    guard safe(focused), let final = child(root, kAXFocusedUIElementAttribute),
+      CFEqual(final, focused)
+    else { return Context() }
     return result
   }
 }
@@ -179,7 +192,7 @@ private struct Identity: @unchecked Sendable {
   }
 
   private func activate() {
-    guard !locked, let app = NSWorkspace.shared.frontmostApplication,
+    guard !locked, AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
       let bundle = app.bundleIdentifier, electron.contains(bundle), allowed(bundle),
       activated[app.processIdentifier]?.isTerminated != false
     else { return }
@@ -267,7 +280,10 @@ private struct Identity: @unchecked Sendable {
 
   func state(_ field: Field) -> EditorState? {
     let reader = Reader()
-    guard current() == field, let element, let range = reader.range(element),
+    guard
+      !["com.apple.Terminal", "com.mitchellh.ghostty", "com.googlecode.iterm2"].contains(
+        field.bundleID),
+      current() == field, let element, let range = reader.range(element),
       let count = reader.get(element, kAXNumberOfCharactersAttribute) as? Int,
       count <= 65536, NSMaxRange(range) <= count, reader.safe(element),
       let value = reader.get(element, kAXValueAttribute) as? String, value.utf16.count == count,
@@ -305,7 +321,7 @@ private struct Identity: @unchecked Sendable {
       let count = reader.get(element, kAXNumberOfCharactersAttribute) as? Int,
       count >= outside, count - outside <= 65536,
       let cursor = reader.range(element), cursor.location >= start,
-      NSMaxRange(cursor) <= start + count - outside
+      NSMaxRange(cursor) <= start + (count - outside)
     else { return nil }
     return reader.string(element, NSRange(location: start, length: count - outside))
   }

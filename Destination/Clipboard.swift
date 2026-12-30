@@ -17,14 +17,14 @@ private final class ClipboardText: NSObject, NSPasteboardItemDataProvider, Senda
   private let board = NSPasteboard.general
   var count: Int { board.changeCount }
 
-  func save() -> (@MainActor () -> Void)? {
+  func save() throws -> (@MainActor () -> Void)? {
     guard board.accessBehavior != .alwaysDeny, let items = board.pasteboardItems else { return nil }
     var copies = [NSPasteboardItem]()
     for item in items {
       let copy = NSPasteboardItem()
       for type in item.types {
         guard let data = item.data(forType: type), copy.setData(data, forType: type) else {
-          return nil
+          throw CocoaError(.fileReadUnknown)
         }
       }
       copies.append(copy)
@@ -35,14 +35,18 @@ private final class ClipboardText: NSObject, NSPasteboardItemDataProvider, Senda
     }
   }
 
-  func offer(_ text: String) -> Offer? {
+  func offer(_ text: String, rollback: (@MainActor () -> Void)?) -> Offer? {
     let provider = ClipboardText(text)
     let item = NSPasteboardItem()
     guard item.setDataProvider(provider, forTypes: [.string]),
       item.setData(Data(), forType: .init("org.nspasteboard.TransientType"))
     else { return nil }
     let generation = board.prepareForNewContents(with: .currentHostOnly)
-    guard board.writeObjects([item]), count == generation else { return nil }
+    guard board.writeObjects([item]) else {
+      if count == generation { rollback?() }
+      return nil
+    }
+    guard count == generation else { return nil }
     return Offer(count: generation) { provider.read.withLock { $0 } }
   }
 }

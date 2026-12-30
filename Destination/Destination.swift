@@ -27,8 +27,8 @@ struct EditorState: Equatable {
 
 @MainActor protocol Clipboard: AnyObject {
   var count: Int { get }
-  func save() -> (@MainActor () -> Void)?
-  func offer(_ text: String) -> Offer?
+  func save() throws -> (@MainActor () -> Void)?
+  func offer(_ text: String, rollback: (@MainActor () -> Void)?) -> Offer?
 }
 
 struct Offer {
@@ -101,7 +101,8 @@ struct Offer {
       !Task.isCancelled, current() == field, board.count != unresolved
     else { return .blocked }
     let initial = board.count
-    let restore = board.save()
+    let restore: (@MainActor () -> Void)?
+    do { restore = try board.save() } catch { return .blocked }
     guard board.count == initial, current() == field else { return .blocked }
     let before = editor.state(field)
     if let (selection, range) = original {
@@ -112,7 +113,7 @@ struct Offer {
     }
     let expected = before?.replacing(with: text)
     guard current() == field, board.count == initial, !Task.isCancelled,
-      let offer = board.offer(text)
+      let offer = board.offer(text, rollback: restore)
     else { return .blocked }
     guard editor.state(field) == before, current() == field, !Task.isCancelled,
       board.count == offer.count, editor.post(9, to: field)
@@ -133,6 +134,12 @@ struct Offer {
         !expected.value.utf16.elementsEqual(before.value.utf16),
         editor.state(field) == expected, current() == field, board.count == offer.count
       {
+        // Let queued focus/lock notifications invalidate the token before granting Return.
+        await Task.yield()
+        guard !Task.isCancelled, current() == field else { return .blocked }
+        guard board.count == offer.count, editor.state(field) == expected,
+          current() == field, board.count == offer.count
+        else { return .unverified }
         unresolved = nil
         restore?()
         guard current() == field, !Task.isCancelled else { return .blocked }
