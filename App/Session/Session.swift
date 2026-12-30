@@ -7,7 +7,7 @@ import Foundation
   private let recorder: any InputRecorder
   private let speech: any Speech
   private let target: any Destination
-  private let engine: any TextEngine
+  private var engine: any TextEngine
   private let store: any Store
   private var coordinator: Coordinator
   private var work = [UUID: Task<Void, Never>]()
@@ -143,7 +143,11 @@ import Foundation
           if !Task.isCancelled {
             if result == .verified {
               target.corrections(id, in: field) { [weak self] change in
-                try? self?.store.learn(change)
+                guard let self else { return }
+                do {
+                  try store.learn(change)
+                  engine = engine.updated(with: try store.corrections())
+                } catch { status("error") }
               }
             }
             process(.pasted(id, result))
@@ -175,7 +179,7 @@ import Foundation
         let context = await contexts[id]?.value ?? Context()
         let vocabulary = try store.vocabulary()
         let selected = engine.words(context, vocabulary: vocabulary, app: app)
-        let words = Array((selected.isEmpty ? vocabulary : selected).prefix(30))
+        let words = Array(selected.prefix(30))
         await prefixes[id]?.value
         try Task.checkCancellation()
         let speechResult: Transcript
@@ -191,11 +195,15 @@ import Foundation
         try Task.checkCancellation()
         progress(.ready)
         if coordinator.capture == nil { status("ready") }
-        guard
-          case .text(let text) = engine.interpret(
-            speechResult, context: context, words: words, app: app, preferences: preferences)
-        else { throw CocoaError(.coderInvalidValue) }
-        try store.save(Entry(audio, speechResult, text, app))
+        let (intent, edits) = engine.analyze(
+          speechResult, context: context, words: words, app: app, preferences: preferences)
+        guard case .text(let text) = intent else {
+          try store.save(Entry(audio, speechResult, speechResult.plain, app))
+          status("saved")
+          process(.recognized(id, nil))
+          return
+        }
+        try store.save(Entry(audio, speechResult, text, app, edits: edits))
         process(.recognized(id, text))
       } catch {
         if !Task.isCancelled {

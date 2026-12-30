@@ -1,21 +1,11 @@
+import Contracts
 import Foundation
-
-/// One change to the text. `range` counts characters of the final text.
-public struct Edit: Sendable, Equatable, Codable {
-  public enum Kind: String, Sendable, Codable, CaseIterable {
-    case fusion, term, symbol, filler, repetition, correction, format, list, punctuation, style
-    case snippet
-  }
-  public internal(set) var range: Range<Int>
-  public internal(set) var before: String
-  public internal(set) var kind: Kind
-}
 
 public struct Revision: Sendable, Equatable, Codable {
   public private(set) var text: String
   /// Sorted and without overlaps, so each one can be undone alone.
   public private(set) var edits: [Edit]
-  init(text: String, edits: [Edit]) {
+  public init(text: String, edits: [Edit]) {
     self.text = text
     self.edits = edits
   }

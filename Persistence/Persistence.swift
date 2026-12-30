@@ -1,3 +1,4 @@
+import Language
 import Contracts
 import Foundation
 import SQLite3
@@ -42,11 +43,7 @@ public struct Term: Codable, Sendable, Equatable {
           "CREATE TABLE preferences(id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL)")
         try db.run(
           "CREATE TABLE terms(word TEXT PRIMARY KEY, source TEXT NOT NULL, payload TEXT NOT NULL)")
-        try db.run(
-          "CREATE TABLE votes(dictation TEXT, heard TEXT, word TEXT, PRIMARY KEY(dictation,heard,word))"
-        )
-        try db.run("CREATE INDEX pairs ON votes(heard,word)")
-        try db.run("CREATE TABLE blocks(heard TEXT, word TEXT, PRIMARY KEY(heard,word))")
+        try createLog()
         if try !db.run("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'").isEmpty
         {
           let decoder = JSONDecoder()
@@ -56,7 +53,7 @@ public struct Term: Codable, Sendable, Equatable {
           for row in try db.run("SELECT body FROM records WHERE kind='settings'") {
             try update(decoder.decode(Preferences.self, from: row))
           }
-          for row in try db.run("SELECT body FROM records WHERE kind='correction'") {
+          for row in try db.run("SELECT body FROM records WHERE kind='correction' ORDER BY rowid") {
             try apply(decoder.decode(Correction.self, from: row))
           }
           guard
@@ -65,11 +62,28 @@ public struct Term: Codable, Sendable, Equatable {
           else { throw CocoaError(.coderInvalidValue) }
           try db.run("DROP TABLE records")
         }
-        try db.run("PRAGMA user_version=1")
-      case "1": break
+      case "1":
+        try createLog()
+        // v1 only retained surviving votes and pairs blocked by undo, without their IDs.
+        try db.run("""
+          INSERT INTO corrections(payload)
+          SELECT json_object('id',dictation,'before',heard,'after',word,'undo',json('false'))
+          FROM votes ORDER BY rowid
+          """)
+        for data in try db.run("SELECT json_array(heard,word) FROM blocks ORDER BY rowid") {
+          let pair = try JSONDecoder().decode([String].self, from: data)
+          try apply(Correction(UUID(), pair[0], pair[1], undo: true))
+        }
+        try db.run("DROP TABLE votes")
+        try db.run("DROP TABLE blocks")
+      case "2": return
       default: throw CocoaError(.coderInvalidValue)
       }
+      try db.run("PRAGMA user_version=2")
     }
+  }
+  private func createLog() throws {
+    try db.run("CREATE TABLE corrections(sequence INTEGER PRIMARY KEY, payload TEXT NOT NULL CHECK(json_valid(payload)))")
   }
   private func json(_ value: some Encodable) throws -> String {
     String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
@@ -97,12 +111,11 @@ public struct Term: Codable, Sendable, Equatable {
     try db.transaction { try apply(correction) }
   }
   private func apply(_ correction: Correction) throws {
-    let pair = [correction.before, correction.after]
-    if correction.undo {
-      try db.run("INSERT OR IGNORE INTO blocks VALUES(?,?)", pair)
-      try db.run("DELETE FROM votes WHERE heard=? AND word=?", pair)
-    } else if try db.run("SELECT 1 FROM blocks WHERE heard=? AND word=?", pair).isEmpty {
-      try db.run("INSERT OR IGNORE INTO votes VALUES(?,?,?)", [correction.id.uuidString] + pair)
+    try db.run("INSERT INTO corrections(payload) VALUES(?)", [try json(correction)])
+  }
+  public func corrections() throws -> [Correction] {
+    try db.run("SELECT payload FROM corrections ORDER BY sequence").map {
+      try JSONDecoder().decode(Correction.self, from: $0)
     }
   }
   public func upsert(_ term: Term) throws {
@@ -114,13 +127,13 @@ public struct Term: Codable, Sendable, Equatable {
     let saved = try db.run("SELECT payload FROM terms").map {
       try JSONDecoder().decode(Term.self, from: $0)
     }
-    let learned = try db.strings(
-      """
-      SELECT json_object('word',word,'source','learned','spoken',json_group_array(heard))
-      FROM (SELECT word,heard FROM votes WHERE word NOT IN (SELECT word FROM terms)
-        GROUP BY word,heard HAVING COUNT(*)>=2 ORDER BY heard) GROUP BY word
-      """
-    ).map { try JSONDecoder().decode(Term.self, from: Data($0.utf8)) }
+    let policy = Learned(try corrections())
+    let existing = Set(saved.map(\.word))
+    let learned = policy.words.filter { !existing.contains($0) }.map { word in
+      Term(word, source: .learned, spoken: policy.rules.filter { $0.text == word }.map {
+        $0.heard.joined(separator: " ")
+      })
+    }
     return (saved + learned).sorted { $0.word < $1.word }
   }
   public func vocabulary() throws -> [String] { try terms().map(\.word) }

@@ -22,9 +22,9 @@ let package = Package(
       name: "SpeechHelper", dependencies: ["Contracts", "SpeechEngine"], path: "SpeechHelper",
       exclude: ["Engine"]),
     .executableTarget(
-      name: "Talkie", dependencies: ["Contracts", "Session"] + adapters.map { .byName(name: $0) },
+      name: "Talkie", dependencies: ["Contracts", "Session", "Harness"] + adapters.map { .byName(name: $0) },
       path: "App", exclude: ["Session"]),
-    .target(name: "Harness", dependencies: ["Contracts", "Core"], path: "Harness"),
+    .target(name: "Harness", dependencies: ["Contracts", "Core", "Language", "Session"], path: "Harness"),
     .executableTarget(
       name: "Checks",
       dependencies: [
@@ -39,7 +39,7 @@ let package = Package(
   ]
     + adapters.map {
       .target(
-        name: $0, dependencies: ["Contracts"], path: $0,
+        name: $0, dependencies: $0 == "Persistence" ? ["Contracts", "Language"] : ["Contracts"], path: $0,
         exclude: $0 == "Interface" ? ["es.lproj", "en.lproj"] : [],
         swiftSettings: $0 == "Destination" ? [.unsafeFlags(["-enable-testing"])] : [])
     },

@@ -12,3 +12,7 @@
 "retry" = "Restarting speech recognition. Your audio is saved.";
 "waiting" = "Waiting for speech recognition. Your audio is saved.";
 "shortcutUnavailable" = "⌘ Return unavailable for this dictation";
+"style.standard" = "Standard";
+"style.casual" = "Casual";
+"style.terminal" = "Terminal";
+"style.literal" = "Literal";

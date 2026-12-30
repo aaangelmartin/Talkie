@@ -12,3 +12,7 @@
 "retry" = "Reiniciando el reconocimiento. Tu audio está guardado.";
 "waiting" = "Esperando el reconocimiento. Tu audio está guardado.";
 "shortcutUnavailable" = "⌘ Return no está disponible en este dictado";
+"style.standard" = "Normal";
+"style.casual" = "Informal";
+"style.terminal" = "Terminal";
+"style.literal" = "Literal";

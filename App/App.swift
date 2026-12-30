@@ -37,7 +37,6 @@ import Triggers
   private let target = FocusedDestination()
   private let menu = Menu()
   private let live = LiveStatus()
-  private let engine = Literal()
   private var session: DictationSession!
   private let remote = DJITrigger()
   private var recorder: DefaultRecorder!
@@ -66,6 +65,10 @@ import Triggers
       try FileManager.default.createDirectory(
         at: base, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
       store = try History(base.appendingPathComponent("history.sqlite"))
+      let corrections = try store.corrections()
+      let before = probe ? Footprint().physical : nil
+      let engine = Engine(learned: Learned(corrections))
+      if let before { print("Engine initialization MB", Footprint().physical - before) }
       preferences = try store.preferences()
       menu.strings.select(preferences.interfaceLanguage)
       menu.choose = { [weak self] language in

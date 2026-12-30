@@ -1,3 +1,4 @@
+import Language
 import Contracts
 import Foundation
 
@@ -14,6 +15,7 @@ import Foundation
 @MainActor public final class Microphone: InputRecorder {
   public var microphoneUID: String?
   public var ready = false
+  public var file = URL(fileURLWithPath: "/virtual/clip.pcm")
   public var samples = 16000
   public func prepareForSleep() {
     if let a = audio { audio = Audio(a.id, a.file, a.samples, incomplete: true) }
@@ -23,7 +25,7 @@ import Foundation
   public init() {}
   public func start(_ id: UUID, emit: @escaping Sink<RecordingEvent>) throws {
     guard audio == nil else { throw CocoaError(.fileWriteFileExists) }
-    let clip = Audio(id, URL(fileURLWithPath: "/virtual/clip.pcm"), samples)
+    let clip = Audio(id, file, samples)
     audio = clip
     ready = true
     emit(.level(id, 0.5))
@@ -130,19 +132,16 @@ public struct Words: TextEngine {
   ) -> Intent { .text(speech.plain) }
 }
 @MainActor public final class Memory: Store {
-  private var entries = [Entry](), prefs = Preferences(), votes = [UUID: Correction]()
+  private var entries = [Entry](), prefs = Preferences(), votes = [Correction]()
   public init() {}
   public func save(_ entry: Entry) {
     entries.removeAll { $0.audio.id == entry.audio.id }
     entries.insert(entry, at: 0)
   }
   public func history() -> [Entry] { entries }
-  public func learn(_ correction: Correction) { votes[correction.id] = correction }
-  public func vocabulary() -> [String] {
-    Dictionary(grouping: votes.values, by: { $0.after }).filter {
-      $0.value.count >= 2 && !$0.value.contains(where: \.undo)
-    }.keys.sorted()
-  }
+  public func learn(_ correction: Correction) { votes.append(correction) }
+  public func corrections() -> [Correction] { votes }
+  public func vocabulary() -> [String] { Learned(votes).words.sorted() }
   public func preferences() -> Preferences { prefs }
   public func update(_ preferences: Preferences) { prefs = preferences }
 }

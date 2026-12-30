@@ -310,7 +310,7 @@ enum LanguageTests {
     return Double(time.components.attoseconds) / 1e15 + Double(time.components.seconds) * 1000
   }
 
-  static func bench() {
+  static func bench(requireTerms: Bool = false) {
     typealias B = LanguageBench
     let words = B.tuningTerms + B.heldOutTerms
     let normal = B.lines(B.spanish) + B.lines(B.english)
@@ -379,6 +379,10 @@ enum LanguageTests {
       print("BENCH \(name): tuning \(scores[0].description), held-out \(scores[1].description)")
       // Held-out misses are only counted: reading them would turn them into tuning data.
       for miss in scores[0].misses { print("  tuning: \(miss)") }
+    }
+    if requireTerms && (!Lexicon.system.ready || hits[1].total == 0 || hits[1].good * 100 < 95 * hits[1].total) {
+      print("FAIL held-out terms must reach 95% with the system lexicon available")
+      exit(1)
     }
     print("BENCH hostile second transcript, unchanged: \(hostile.description)")
     for miss in hostile.misses { print("  \(miss)") }

@@ -3,8 +3,7 @@ import Foundation
 import Language
 import Persistence
 
-/// Fails today, on purpose: run it with `Checks language-contract`.
-/// `Store.learn` keeps one correction per dictation, so the learning policy loses votes.
+/// Every change must survive reopening, including multiple corrections for one dictation.
 @MainActor enum LanguageContract {
   static func run() throws {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -18,7 +17,9 @@ import Persistence
     // Four votes minus two leaves README in, and commit was never undone.
     let want = Learned(history).words.sorted()
     let got = try store.vocabulary()
-    print("want \(want)\ngot  \(got)")
+    let saved = try History(file).corrections()
+    precondition(saved == history)
+    print("PASS correction log and vocabulary", got.count)
     guard got == want else {
       print("FAIL Store loses corrections made in the same dictation")
       exit(1)

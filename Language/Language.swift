@@ -36,6 +36,14 @@ public struct Engine: TextEngine {
     process(speech, context: context, words: words, app: app, preferences: preferences).intent
   }
 
+  public func updated(with corrections: [Correction]) -> any TextEngine {
+    Engine(learned: Learned(corrections, lexicon: lexicon), lexicon: lexicon)
+  }
+  public func analyze(_ speech: Transcript, context: Context, words: [String], app: String,
+    preferences: Preferences) -> (Intent, [Edit]) {
+    let output = process(speech, context: context, words: words, app: app, preferences: preferences)
+    return (output.intent, output.revision.edits)
+  }
   public func process(
     _ speech: Transcript, context: Context, words: [String], app: String, preferences: Preferences
   ) -> Output {

@@ -111,11 +111,37 @@ public enum Intent: Sendable, Equatable {
   case deleteLast, send, newline
   case rewrite(String)
 }
+/// One change to the text. `range` counts characters of the final text.
+public struct Edit: Sendable, Equatable, Codable {
+  public enum Kind: String, Sendable, Codable, CaseIterable {
+    case fusion, term, symbol, filler, repetition, correction, format, list, punctuation, style
+    case snippet
+  }
+  public package(set) var range: Range<Int>
+  public package(set) var before: String
+  public package(set) var kind: Kind
+  public init(range: Range<Int>, before: String, kind: Kind) {
+    self.range = range
+    self.before = before
+    self.kind = kind
+  }
+}
+
 public protocol TextEngine: Sendable {
+  func analyze(_ speech: Transcript, context: Context, words: [String], app: String,
+    preferences: Preferences) -> (Intent, [Edit])
+  func updated(with corrections: [Correction]) -> any TextEngine
   func words(_ context: Context, vocabulary: [String], app: String) -> [String]
   func interpret(
     _ speech: Transcript, context: Context, words: [String], app: String, preferences: Preferences
   ) -> Intent
+}
+extension TextEngine {
+  public func analyze(_ speech: Transcript, context: Context, words: [String], app: String,
+    preferences: Preferences) -> (Intent, [Edit]) {
+    (interpret(speech, context: context, words: words, app: app, preferences: preferences), [])
+  }
+  public func updated(with corrections: [Correction]) -> any TextEngine { self }
 }
 public struct Entry: Sendable, Codable, Equatable {
   public enum Kind: String, Codable, Sendable { case dictation, meeting }
@@ -124,13 +150,22 @@ public struct Entry: Sendable, Codable, Equatable {
   public let text, app: String
   public let date: Date
   public let kind: Kind
+  public let edits: [Edit]
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    try self.init(c.decode(Audio.self, forKey: .audio), c.decode(Transcript.self, forKey: .original),
+      c.decode(String.self, forKey: .text), c.decode(String.self, forKey: .app),
+      date: c.decode(Date.self, forKey: .date), kind: c.decode(Kind.self, forKey: .kind),
+      edits: c.decodeIfPresent([Edit].self, forKey: .edits) ?? [])
+  }
   public init(
     _ audio: Audio, _ original: Transcript, _ text: String, _ app: String, date: Date = Date(),
-    kind: Kind = .dictation
+    kind: Kind = .dictation, edits: [Edit] = []
   ) {
     self.audio = audio
     self.original = original
     self.text = text
+    self.edits = edits
     self.app = app
     self.date = date
     self.kind = kind
@@ -139,6 +174,7 @@ public struct Entry: Sendable, Codable, Equatable {
 @MainActor public protocol Store: Sendable {
   func save(_ entry: Entry) throws
   func history() throws -> [Entry]
+  func corrections() throws -> [Correction]
   func learn(_ correction: Correction) throws
   func vocabulary() throws -> [String]
   func preferences() throws -> Preferences

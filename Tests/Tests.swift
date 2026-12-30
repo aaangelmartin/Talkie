@@ -11,10 +11,15 @@ import Persistence
       try crashChild()
       exit(99)
     }
+    if CommandLine.arguments.last == "terms" { return LanguageTests.bench(requireTerms: true) }
     if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
       try await contracts()
       try await sessionTests()
+      let entry = try await languageSession(speech: Voice(), store: Memory(),
+        file: URL(fileURLWithPath: "/virtual/clip.pcm"), samples: 16000,
+        snippets: ["plain": "Expanded text"])
+      precondition(entry.text == "Expanded text" && entry.edits.first?.kind == .snippet)
       await linkTests()
       try CaptureTests.run()
       try TriggersTests.run()
@@ -23,6 +28,7 @@ import Persistence
       try interfaceStateTests()
       try persistenceTests()
       print("PASS contracts and SQLite")
+      try LanguageContract.run()
       LanguageTests.run()
     }
     boundaries()
@@ -72,7 +78,7 @@ import Persistence
     destination.observe { _ in changes += 1 }
     editor.field = field
     destination.corrections(id, in: field) { observed = $0 }
-    let correction = Correction(id, "a", "b")
+    let correction = Correction(id, "ritmi", "README")
     editor.correction?(correction)
     let verified = await destination.paste("test", into: field)
     precondition(verified == .verified)
@@ -110,11 +116,11 @@ import Persistence
       try store.learn(correction)
       try store.learn(correction)
       let single = try store.vocabulary()
-      try store.learn(Correction(UUID(), "a", "b"))
+      try store.learn(Correction(UUID(), "ritmi", "README"))
       let two = try store.vocabulary()
-      try store.learn(Correction(id, "a", "b", undo: true))
+      try store.learn(Correction(id, "ritmi", "README", undo: true))
       let undone = try store.vocabulary()
-      precondition(single.isEmpty && two == ["b"] && undone.isEmpty)
+      precondition(single.isEmpty && two == ["README"] && undone.isEmpty)
     }
     let reopened = try History(file).history()
     precondition(reopened == [entry])

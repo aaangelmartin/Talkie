@@ -31,10 +31,10 @@ private func interrupt() -> Never {
   }
   try db.save(entry)
   if stage == "saved" { interrupt() }
-  try db.learn(Correction(id, "a", "b"))
+  try db.learn(Correction(id, "ritmi", "README"))
   if stage == "undo" {
     sqlite3_update_hook(db.connection, { _, _, _, _, _ in interrupt() }, nil)
-    try db.learn(Correction(id, "a", "b", undo: true))
+    try db.learn(Correction(id, "ritmi", "README", undo: true))
   }
   if stage == "purged" { _ = try db.maintainAudio(in: root, now: Date().addingTimeInterval(86401)) }
   withExtendedLifetime(db) { interrupt() }
@@ -66,9 +66,9 @@ private func interrupt() -> Never {
           && clips.isEmpty)
       precondition(fm.fileExists(atPath: rows[0].audio.file.path) == (stage != "purged"))
       if stage == "undo" {
-        try db.learn(Correction(UUID(), "a", "b"))
+        try db.learn(Correction(UUID(), "ritmi", "README"))
         let words = try db.vocabulary()
-        precondition(words == ["b"])
+        precondition(words == ["README"])
       }
     } else {
       precondition(rows.isEmpty)
@@ -79,6 +79,29 @@ private func interrupt() -> Never {
       }
     }
   }
+  let legacy = root.appendingPathComponent("v1.sqlite")
+  let vote = Correction(UUID(), "ritmi", "README")
+  do {
+    let v1 = try History(legacy)
+    let id = UUID()
+    try v1.save(Entry(Audio(id, legacy, 1), Transcript("old"), "old", "test"))
+    let sql = """
+      DROP TABLE corrections;
+      UPDATE history SET payload=json_remove(payload,'$.edits');
+      CREATE TABLE votes(dictation TEXT, heard TEXT, word TEXT);
+      CREATE TABLE blocks(heard TEXT, word TEXT);
+      INSERT INTO votes VALUES('\(vote.id.uuidString)','ritmi','README');
+      INSERT INTO blocks VALUES('comis','commit');
+      PRAGMA user_version=1;
+      """
+    precondition(sqlite3_exec(v1.connection, sql, nil, nil, nil) == SQLITE_OK)
+  }
+  let upgraded = try History(legacy)
+  let log = try upgraded.corrections()
+  let rows = try upgraded.history()
+  let again = try History(legacy).corrections()
+  precondition(log.count == 2 && log.first == vote && log.last?.undo == true && again == log)
+  precondition(rows.first?.edits == [] && rows.first?.text == "old")
   let path = root.appendingPathComponent("old.sqlite")
   var old: OpaquePointer?
   precondition(sqlite3_open(path.path, &old) == SQLITE_OK)

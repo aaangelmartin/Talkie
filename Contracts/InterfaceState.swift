@@ -1,6 +1,6 @@
 import Foundation
 
-extension API { public static let minorVersion = 3 }
+extension API { public static let minorVersion = 4 }
 public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
   case system
   case english = "en"

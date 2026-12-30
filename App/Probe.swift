@@ -1,6 +1,8 @@
 import AVFoundation
 import Contracts
 import Foundation
+import Harness
+import Persistence
 
 enum Probe {
   static func run(_ args: [String]) async throws {
@@ -33,6 +35,11 @@ enum Probe {
     }
     print("Nonempty transcript", decoding.duration(to: .now), before.memory)
     if model != nil {
+      let database = file.deletingPathExtension().appendingPathExtension("sqlite")
+      defer { try? FileManager.default.removeItem(at: database) }
+      let entry = try await languageSession(
+        speech: client, store: History(database), file: file, samples: count)
+      guard entry.original.plain == text else { throw CocoaError(.coderInvalidValue) }
       let short = try Data(contentsOf: file)
       guard count > 0, count <= 15 * API.sampleRate else { throw CocoaError(.fileReadCorruptFile) }
       let pair = try await client.transcribe(
