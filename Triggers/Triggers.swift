@@ -8,6 +8,7 @@ import Foundation
   private var emit: Sink<Gesture>?
   private var held = false
   public var pending = false
+  public private(set) var eventMS = 0
   public init() {}
   public func start(_ emit: @escaping Sink<Gesture>) throws {
     stop()
@@ -22,7 +23,11 @@ import Foundation
           let code = event.getIntegerValueField(.keyboardEventKeycode)
           let flags = event.flags
           let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-          let consume = MainActor.assumeIsolated { owner.receive(type, code, flags, repeated) }
+          let time = Int(event.timestamp / 1_000_000)
+          let consume = MainActor.assumeIsolated {
+            owner.eventMS = time
+            return owner.receive(type, code, flags, repeated)
+          }
           return consume ? nil : Unmanaged.passUnretained(event)
         }, userInfo: Unmanaged.passUnretained(self).toOpaque())
     else { throw CocoaError(.fileReadNoPermission) }

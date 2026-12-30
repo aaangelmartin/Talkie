@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scripts/check sign
+destination=${1:-/Applications}
+if [[ -e "$destination/Talkie.app" ]]; then echo "Move the existing app first." >&2; exit 1; fi
+ditto .build/Talkie.app "$destination/Talkie.app"
+codesign --verify --strict --deep "$destination/Talkie.app"

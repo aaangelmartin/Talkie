@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift build -c release --product Checks --disable-automatic-resolution
+.build/release/Checks "$@"

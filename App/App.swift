@@ -78,19 +78,20 @@ import Triggers
         return
       }
       try keyboard.start { [weak self] gesture in
-        DispatchQueue.main.async { self?.process(.gesture(gesture)) }
+        let time = self?.keyboard.eventMS
+        DispatchQueue.main.async { self?.process(.gesture(gesture), at: time) }
       }
     } catch { menu.show("error") }
   }
 
-  private func process(_ event: Event) {
+  private func process(_ event: Event, at time: Int? = nil) {
     let field: Field?
     switch event {
     case .lostFocus, .sleep: field = nil
     default: field = target.current()
     }
     let effects = coordinator.handle(
-      event, at: Int(ProcessInfo.processInfo.systemUptime * 1000), field: field)
+      event, at: time ?? Int(ProcessInfo.processInfo.systemUptime * 1000), field: field)
     keyboard.pending = coordinator.capture != nil || !coordinator.queue.isEmpty
     for effect in effects {
       switch effect {

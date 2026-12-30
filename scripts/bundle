@@ -8,6 +8,7 @@ rm -rf .build/Talkie.app
 mkdir -p "$helper/MacOS" "$app/MacOS" "$app/Resources"
 cp .build/release/Talkie "$app/MacOS/"
 cp .build/release/SpeechHelper "$helper/MacOS/"
+cp NOTICE LICENSE "$app/Resources/"
 for locale in Interface/*.lproj; do
   if [[ -d $locale ]]; then cp -R "$locale" "$app/Resources/"; fi
 done

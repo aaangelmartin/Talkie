@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+manifest=$(cd "$(dirname "$0")" && pwd)/ultra.sha256
+source=${1:?Pass the local parakeet-ultra directory}
+target=${2:-"$HOME/Library/Application Support/Talkie/parakeet-ultra"}
+umask 077
+if [[ -e "$target" ]]; then (cd "$target" && shasum -a 256 -c "$manifest"); exit; fi
+mkdir -p "$(dirname "$target")"
+stage=$(mktemp -d "$target.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+while read -r hash path; do
+  mkdir -p "$stage/$(dirname "$path")"
+  cp "$source/$path" "$stage/$path"
+done < "$manifest"
+(cd "$stage" && shasum -a 256 -c "$manifest")
+mv "$stage" "$target"

@@ -12,7 +12,7 @@ private actor Engine {
     if let manager, url == directory { return manager }
     if let loading { return try await loading.value }
     let task = Task {
-      let models = try await AsrModels.load(
+      let models = try AsrModels.loadLocal(
         from: url, version: .ultra, encoderComputeUnits: .cpuAndNeuralEngine)
       let manager = AsrManager(config: .default)
       try await manager.loadModels(models)

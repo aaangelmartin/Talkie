@@ -1,0 +1,165 @@
+import Contracts
+import Core
+import Foundation
+import Harness
+import Language
+import Persistence
+
+@main @MainActor enum Checks {
+  static func main() async throws {
+    if CommandLine.arguments.last != "states" {
+      try await contracts()
+      print("PASS contracts and SQLite")
+    }
+    boundaries()
+    Sequences.run()
+  }
+  static func contracts() async throws {
+    let controls = Controls()
+    let trigger: any Trigger = controls
+    var gestures = [Gesture]()
+    try trigger.start { gestures.append($0) }
+    controls.fire(.press)
+    trigger.stop()
+    controls.fire(.release)
+    precondition(gestures == [.press])
+    let mic: any Recorder = Microphone()
+    var level: Float = 0
+    var prefix = 0
+    let id = UUID()
+    try mic.start(id) {
+      switch $0 {
+      case .level(_, let value): level = value
+      case .committed(let audio): prefix = audio.samples
+      default: break
+      }
+    }
+    guard let audio = mic.finish() else { fatalError() }
+    precondition(audio.id == id && prefix == audio.samples && level > 0)
+    try mic.start(UUID()) { _ in }
+    mic.discard()
+    precondition(mic.finish() == nil)
+    let voice: any Speech = Voice()
+    try await voice.prepare()
+    let state = await voice.state()
+    let result = try await voice.transcribe(audio, words: ["custom"])
+    precondition(state == .ready && result.biased == "custom")
+    await voice.cancel(id)
+    do {
+      _ = try await voice.transcribe(audio, words: [])
+      fatalError()
+    } catch is CancellationError {}
+    let editor = Editor()
+    let field = Field(1, UUID(), "editor")
+    let destination: any Destination = editor
+    var changes = 0
+    var observed: Correction?
+    destination.observe { _ in changes += 1 }
+    editor.field = field
+    destination.corrections(id, in: field) { observed = $0 }
+    let correction = Correction(id, "a", "b")
+    editor.correction?(correction)
+    precondition(destination.paste("test", into: field) == .verified)
+    destination.enter(field)
+    let context = await destination.context(field)
+    editor.field = nil
+    precondition(changes == 2 && context.nearby == "test\n" && observed == correction)
+    precondition(destination.paste("test", into: field) == .blocked)
+    for engine: any TextEngine in [Words() as any TextEngine, Literal()] {
+      let words = engine.words(
+        context, vocabulary: Array(repeating: "word", count: 40), app: "editor")
+      precondition(words.count <= 30)
+      precondition(
+        engine.interpret(
+          result, context: context, words: words, app: "editor", preferences: Preferences())
+          == .text("plain"))
+    }
+    let rewriter: any Rewriter = Echo()
+    let proposal = try await rewriter.rewrite(selection: "A", instruction: "B")
+    precondition(proposal == "AB")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let entry = Entry(audio, result, "test", "editor")
+    for store: any Store in [Memory() as any Store, try History(file)] {
+      try store.save(entry)
+      try store.save(entry)
+      let rows = try store.history()
+      precondition(rows == [entry])
+      var prefs = Preferences()
+      prefs.literal = true
+      try store.update(prefs)
+      let loaded = try store.preferences()
+      precondition(loaded == prefs)
+      try store.learn(correction)
+      try store.learn(correction)
+      let single = try store.vocabulary()
+      try store.learn(Correction(UUID(), "a", "b"))
+      let two = try store.vocabulary()
+      try store.learn(Correction(id, "a", "b", undo: true))
+      let undone = try store.vocabulary()
+      precondition(single.isEmpty && two == ["b"] && undone.isEmpty)
+    }
+    let reopened = try History(file).history()
+    precondition(reopened == [entry])
+  }
+  static func boundaries() {
+    let f = Field(1, UUID(), "editor")
+    let id = UUID()
+    let second = UUID()
+    let file = URL(fileURLWithPath: "/virtual/clip")
+    var state = Coordinator()
+    @discardableResult func input(_ gesture: Gesture, _ ms: Int) -> [Effect] {
+      state.handle(.gesture(gesture), at: ms, field: f, nextID: id)
+    }
+    input(.press, 0)
+    input(.release, 249)
+    precondition(state.capture != nil && state.phase != .closing)
+    input(.press, 300)
+    input(.release, 301)
+    precondition(state.phase == .closing)
+    input(.cancel, 302)
+    input(.press, 400)
+    input(.release, 650)
+    precondition(state.phase == .closing)
+    input(.cancel, 651)
+    input(.press, 700)
+    input(.chord, 703)
+    input(.release, 704)
+    precondition(state.capture == nil)
+    input(.connected(2), 1000)
+    precondition(input(.link(epoch: 1, ms: 1000), 1001).isEmpty)
+    precondition(input(.link(epoch: 2, ms: 0), 1001).isEmpty)
+    precondition(input(.link(epoch: 2, ms: 1001), 1001).count == 1)
+    precondition(input(.link(epoch: 2, ms: 1400), 1400).isEmpty)
+    precondition(input(.link(epoch: 2, ms: 1401), 1401).count == 1)
+    input(.orange(epoch: 2, ms: 2000), 2000)
+    input(.orange(epoch: 2, ms: 2299), 2299)
+    precondition(state.capture == nil)
+    input(.orange(epoch: 2, ms: 3000), 3000)
+    input(.orange(epoch: 2, ms: 3300), 3300)
+    precondition(state.phase == .closing)
+    _ = state.handle(.closed(id, Audio(id, file, 8000)), at: 3310, field: f)
+    input(.link(epoch: 2, ms: 3400), 3400)
+    precondition(state.queue.last?.send == true)
+    _ = state.handle(.gesture(.toggle), at: 3500, field: f, nextID: second)
+    _ = state.handle(.interrupted(second), at: 3600, field: f)
+    _ = state.handle(.closed(second, Audio(second, file, 100)), at: 3601, field: f)
+    input(.send, 3602)
+    precondition(state.queue.last?.send == false)
+    precondition(state.handle(.recognized(second, "second"), at: 3700, field: f).isEmpty)
+    guard
+      case .deliver(id, _, _)? = state.handle(.recognized(id, "first"), at: 3800, field: f).first
+    else { fatalError() }
+    guard
+      case .deliver(second, _, _)? = state.handle(.pasted(id, .verified), at: 3801, field: f).first
+    else { fatalError() }
+    precondition(state.handle(.pasted(second, .verified), at: 3802, field: f).isEmpty)
+    input(.toggle, 4000)
+    _ = state.handle(.sleep, at: 4001, field: nil)
+    precondition(state.phase == .closing)
+    _ = state.handle(.closed(id, Audio(id, file, 10)), at: 4002, field: f)
+    guard case .savedOnly(id)? = state.handle(.recognized(id, "safe"), at: 4010, field: f).first
+    else { fatalError() }
+    print("PASS gesture boundaries and ordered callbacks")
+  }
+}
