@@ -47,7 +47,7 @@
     var pending: EditorState?
     // Paste cases that wait for a delayed app raise this: a loaded CI machine can overrun 100 ms.
     var timeout = Duration.milliseconds(100)
-    lazy var destination = FocusedDestination(editor: self, board: board, timeout: timeout)
+    lazy var destination = FocusedDestination(editor: self, board: board, timeout: timeout, grace: .milliseconds(40))
 
     func loseFocus() {
       field = Field(field.pid, UUID(), field.bundleID)
@@ -183,8 +183,29 @@
       let stuck = await hung.paste()
       let second = await hung.paste("another")
       hung.destination.enter(hung.field)
-      precondition(
-        stuck == .unverified && second == .blocked && hung.board.restores == 0 && hung.keys == [9])
+      // An app that never confirms still takes the next dictation, and the clipboard comes back.
+      precondition(stuck == .unverified && second == .unverified && hung.keys == [9, 9])
+      try? await Task.sleep(for: .milliseconds(300))
+      precondition(hung.board.restores == 2)
+      // An empty web editor says "\n" and loses it when the text lands.
+      let web = FakeTree()
+      web.value = EditorState(value: "\n", selection: NSRange(location: 0, length: 0))
+      web.dispatched = { [unowned web] in
+        web.board.read = true
+        web.value = EditorState(value: "Hello there.", selection: NSRange(location: 12, length: 0))
+      }
+      let landed = await web.paste("Hello there.")
+      precondition(landed == .verified && web.board.restores == 1)
+      web.destination.enter(web.field)
+      precondition(web.keys == [9, 36])
+      let wrong = FakeTree()
+      wrong.value = EditorState(value: "\n", selection: NSRange(location: 0, length: 0))
+      wrong.dispatched = { [unowned wrong] in
+        wrong.board.read = true
+        wrong.value = EditorState(value: "Hello there", selection: NSRange(location: 11, length: 0))
+      }
+      let partial = await wrong.paste("Hello there.")
+      precondition(partial == .unverified)
       let external = FakeTree()
       external.dispatched = { [unowned external] in
         external.consume()

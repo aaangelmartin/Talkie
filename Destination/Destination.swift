@@ -2,6 +2,14 @@ import Contracts
 import Foundation
 
 struct EditorState: Equatable {
+  /// Web editors keep a line break in an empty field and drop it when text arrives, or the reverse.
+  func matches(_ expected: EditorState) -> Bool {
+    guard self != expected else { return true }
+    let own = value.hasSuffix("\n") ? String(value.dropLast()) : value
+    let other = expected.value.hasSuffix("\n") ? String(expected.value.dropLast()) : expected.value
+    return selection == expected.selection && own.utf16.elementsEqual(other.utf16)
+  }
+
   let value: String
   let selection: NSRange
 
@@ -46,17 +54,20 @@ struct Offer {
   private var receipt: (field: Field, state: EditorState, range: NSRange)?
   private var expiration: Task<Void, Never>?
   private var watch: CorrectionWatch?
-  private let timeout: Duration
+  private let timeout: Duration, grace: Duration
+  private var settling: Task<Void, Never>?
 
   public convenience init(excluded: Set<String> = [], electron: Set<String> = []) {
     self.init(
       editor: SystemEditor(excluded: excluded, electron: electron), board: SystemClipboard())
   }
 
-  init(editor: any EditorAccess, board: any Clipboard, timeout: Duration = .seconds(1)) {
+  init(editor: any EditorAccess, board: any Clipboard, timeout: Duration = .seconds(1), grace: Duration = .milliseconds(400)
+  ) {
     self.editor = editor
     self.board = board
     self.timeout = timeout
+    self.grace = grace
     editor.changed = { [weak self] _ in
       self?.reset()
       self?.change?(())
@@ -97,6 +108,7 @@ struct Offer {
     guard !busy else { return .blocked }
     busy = true
     defer { busy = false }
+    await settling?.value
     reset()
     guard text == "\n" || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       !Task.isCancelled, current() == field, board.count != unresolved
@@ -124,21 +136,24 @@ struct Offer {
       return .blocked
     }
 
-    // A provider callback has no reader PID. A clipboard manager can be first.
-    // Keep an ambiguous offer in place until the clipboard changes externally.
+    // A provider callback has no reader PID. A clipboard manager can be first. Many apps never
+    // let us confirm the paste, so an ambiguous offer stays a little longer and then gives the
+    // clipboard back. The next dictation waits for that instead of failing.
     unresolved = offer.count
+    defer { if unresolved == offer.count { settle(offer, restore) } }
     let deadline = ContinuousClock.now + timeout
     repeat {
       guard !Task.isCancelled, current() == field else { return .blocked }
       guard board.count == offer.count else { return .unverified }
       if offer.read(), let expected, let before, expected != before,
         !expected.value.utf16.elementsEqual(before.value.utf16),
-        editor.state(field) == expected, current() == field, board.count == offer.count
+        let landed = editor.state(field), landed.matches(expected), current() == field,
+        board.count == offer.count
       {
         // Let queued focus/lock notifications invalidate the token before granting Return.
         await Task.yield()
         guard !Task.isCancelled, current() == field else { return .blocked }
-        guard board.count == offer.count, editor.state(field) == expected,
+        guard board.count == offer.count, editor.state(field) == landed,
           current() == field, board.count == offer.count
         else { return .unverified }
         unresolved = nil
@@ -147,7 +162,7 @@ struct Offer {
         // A rewrite is never a dictation receipt for a later delete or automatic Return.
         if original != nil { return .verified }
         receipt = (
-          field, expected, NSRange(location: before.selection.location, length: text.utf16.count)
+          field, landed, NSRange(location: before.selection.location, length: text.utf16.count)
         )
         expiration = Task { [weak self] in
           do { try await Task.sleep(for: .seconds(60)) } catch { return }
@@ -159,6 +174,17 @@ struct Offer {
       try? await Task.sleep(for: .milliseconds(10))
     } while ContinuousClock.now < deadline
     return .unverified
+  }
+
+  private func settle(_ offer: Offer, _ restore: (@MainActor () -> Void)?) {
+    let wait = offer.read() ? grace : grace * 5
+    settling = Task { [weak self] in
+      try? await Task.sleep(for: wait)
+      guard let self else { return }
+      if board.count == offer.count { restore?() }
+      if unresolved == offer.count { unresolved = nil }
+      settling = nil
+    }
   }
 
   public func deleteLast(in field: Field) -> Bool {
