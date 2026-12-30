@@ -90,6 +90,7 @@ struct Reader {
       text.utf16.count == selection.length, range(focused) == selection
     {
       result.selection = text
+      result.selectionRange = selection
     }
     let terminal = ["com.apple.Terminal", "com.mitchellh.ghostty", "com.googlecode.iterm2"]
       .contains(field.bundleID)

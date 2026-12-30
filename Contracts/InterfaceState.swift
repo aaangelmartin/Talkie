@@ -1,6 +1,6 @@
 import Foundation
 
-extension API { public static let minorVersion = 1 }
+extension API { public static let minorVersion = 2 }
 public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
   case system
   case english = "en"
@@ -8,7 +8,8 @@ public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
 }
 extension Preferences {
   private enum CodingKeys: String, CodingKey {
-    case tapMS, dji, literal, microphone, excluded, autoSend, snippets, styles, interfaceLanguage,
+    case electron, tapMS, dji, literal, microphone, excluded, autoSend, snippets, styles,
+      interfaceLanguage,
       sounds, openAtLogin, triggerDevice
   }
   // Preserve v1 defaults when opening an existing installation.
@@ -19,6 +20,7 @@ extension Preferences {
     dji = try c.decodeIfPresent(Bool.self, forKey: .dji) ?? dji
     literal = try c.decodeIfPresent(Bool.self, forKey: .literal) ?? literal
     microphone = try c.decodeIfPresent(String.self, forKey: .microphone)
+    electron = try c.decodeIfPresent(Set<String>.self, forKey: .electron) ?? electron
     excluded = try c.decodeIfPresent(Set<String>.self, forKey: .excluded) ?? excluded
     autoSend = try c.decodeIfPresent(Set<String>.self, forKey: .autoSend) ?? autoSend
     snippets = try c.decodeIfPresent([String: String].self, forKey: .snippets) ?? snippets

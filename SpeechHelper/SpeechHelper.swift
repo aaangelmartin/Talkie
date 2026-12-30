@@ -1,3 +1,4 @@
+import SpeechEngine
 import Contracts
 import Foundation
 import Synchronization
@@ -33,7 +34,9 @@ private final class Service: NSObject, NSXPCListenerDelegate, SpeechWire, Sendab
       do {
         let request = try JSONDecoder().decode(Request.self, from: data)
         timeout = max(1, request.idleSeconds)
-        response.transcript = try await engine.process(request)
+        guard request.version == API.version else { throw CocoaError(.coderInvalidValue) }
+        if let id=request.cancelID { await engine.cancel(id) }
+        else { response.transcript = try await engine.process(request, final:request.final) }
       } catch { response.failed = true }
       response.memory = Footprint()
       reply((try? JSONEncoder().encode(response)) ?? Data())

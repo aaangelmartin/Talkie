@@ -13,20 +13,32 @@ let package = Package(
   ],
   targets: [
     .target(name: "Contracts", path: "Contracts"),
+    .target(
+      name: "SpeechEngine", dependencies: ["Contracts", "FluidAudio"], path: "SpeechHelper/Engine",
+      swiftSettings: [.unsafeFlags(["-enable-testing"])]),
     .executableTarget(
-      name: "SpeechHelper", dependencies: ["Contracts", "FluidAudio"], path: "SpeechHelper"),
+      name: "SpeechHelper", dependencies: ["Contracts", "SpeechEngine"], path: "SpeechHelper",
+      exclude: ["Engine"]),
     .executableTarget(
       name: "Talkie", dependencies: ["Contracts"] + adapters.map { .byName(name: $0) }, path: "App"),
     .target(name: "Harness", dependencies: ["Contracts", "Core"], path: "Harness"),
     .executableTarget(
       name: "Checks",
-      dependencies: ["Harness", "Contracts", "Persistence", "Core", "Language", "Interface"],
-      path: "Tests"),
+      dependencies: [
+        "Harness", "Contracts", "Persistence", "Core", "Language", "Interface", "Capture",
+        "Triggers", "Destination", "SpeechEngine",
+      ],
+      path: "Tests",
+      swiftSettings: [
+        .define("SPEECH_CHECKS"), .define("SPEECH_WIRE_CHECKS"), .define("DESTINATION_FIXTURES"),
+        .define("DESTINATION_REWRITE_CONTRACT"),
+      ]),
   ]
     + adapters.map {
       .target(
         name: $0, dependencies: ["Contracts"], path: $0,
-        exclude: $0 == "Interface" ? ["es.lproj", "en.lproj"] : [])
+        exclude: $0 == "Interface" ? ["es.lproj", "en.lproj"] : [],
+        swiftSettings: $0 == "Destination" ? [.unsafeFlags(["-enable-testing"])] : [])
     },
   swiftLanguageModes: [.v6]
 )

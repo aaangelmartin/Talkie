@@ -1,6 +1,5 @@
-// Standalone until Checks links Destination. After scripts/check build, run
-// swiftc -swift-version 6 -DDESTINATION_FIXTURES -I .build/release/Modules .build/release/Contracts.build/*.swift.o Destination/*.swift Tests/DestinationTests.swift -o .build/destination-tests && .build/destination-tests
 #if DESTINATION_FIXTURES
+  @testable import Destination
   import Contracts
   import Foundation
 
@@ -81,7 +80,7 @@
     }
   }
 
-  @main @MainActor enum DestinationTests {
+  @MainActor enum DestinationTests {
     static func main() async {
       precondition(
         Reader.nearbyRange(count: 5000, cursor: 9, terminal: true)

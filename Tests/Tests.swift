@@ -13,6 +13,10 @@ import Persistence
     }
     if CommandLine.arguments.last != "states" {
       try await contracts()
+      try CaptureTests.run()
+      try TriggersTests.run()
+      await DestinationTests.main()
+      try await SpeechChecks.main()
       try interfaceStateTests()
       try persistenceTests()
       print("PASS contracts and SQLite")

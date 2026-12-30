@@ -51,6 +51,7 @@ public struct Transcript: Sendable, Codable, Equatable {
 }
 public enum ModelState: Sendable, Equatable { case idle, loading, ready, failed }
 public protocol Speech: Sendable {
+  func advance(_ audio: Audio) async throws
   func prepare() async throws
   func state() async -> ModelState
   func transcribe(_ audio: Audio, words: [String]) async throws -> Transcript
@@ -67,6 +68,7 @@ public struct Field: Sendable, Equatable, Hashable {
   }
 }
 public struct Context: Sendable, Equatable {
+  public var selectionRange: NSRange?
   public var selection = "", nearby = "", window = "", project = [String]()
   public init() {}
 }
@@ -86,6 +88,8 @@ public struct Correction: Sendable, Codable, Equatable {
   func current() -> Field?
   func observe(_ change: @escaping Sink<Void>)
   func context(_ field: Field) async -> Context
+  func configure(excluded: Set<String>, electron: Set<String>)
+  func replace(_ text: String, into field: Field, selection: String, range: NSRange) async -> Paste
   func paste(_ text: String, into field: Field) async -> Paste
   func enter(_ field: Field)
   func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>)
@@ -96,6 +100,7 @@ public struct Preferences: Sendable, Codable, Equatable {
   public var triggerDevice: String?
   public var tapMS = 250, dji = false, literal = false
   public var microphone: String?
+  public var electron = Set<String>()
   public var excluded = Set<String>(), autoSend = Set<String>()
   public var snippets = [String: String](), styles = [String: String]()
   public init() {}
@@ -140,4 +145,22 @@ public struct Entry: Sendable, Codable, Equatable {
 }
 public protocol Rewriter: Sendable {
   func rewrite(selection: String, instruction: String) async throws -> String
+}
+
+@MainActor public protocol InputRecorder: Recorder {
+  var microphoneUID: String? { get set }
+  var ready: Bool { get }
+  func prepareForSleep()
+}
+@MainActor public protocol RemoteTrigger: Trigger {
+  var enabled: Bool { get set }
+  var connected: Bool { get }
+  var onConnection: Sink<Bool>? { get set }
+}
+extension Speech { public func advance(_ audio: Audio) async throws {} }
+extension Destination {
+  public func configure(excluded: Set<String>, electron: Set<String>) {}
+  public func replace(_ text: String, into field: Field, selection: String, range: NSRange) async
+    -> Paste
+  { .blocked }
 }

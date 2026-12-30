@@ -52,7 +52,7 @@ private final class Drain: @unchecked Sendable {
   }
 }
 
-@MainActor public final class DefaultRecorder: Recorder {
+@MainActor public final class DefaultRecorder: InputRecorder {
   private let directory: URL
   private var input: HALInput?
   private var drain: Drain?

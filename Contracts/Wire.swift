@@ -8,13 +8,32 @@ public struct Request: Codable, Sendable {
   public let model: URL?
   public let audio: Audio?
   public let words: [String]
+  public let final: Bool
+  public let cancelID: UUID?
   public let idleSeconds: Int
-  public init(model: URL?, audio: Audio? = nil, words: [String] = [], idleSeconds: Int = 60) {
+  public init(
+    model: URL?, audio: Audio? = nil, words: [String] = [], idleSeconds: Int = 60,
+    final: Bool = true, cancelID: UUID? = nil
+  ) {
+    self.final = final
+    self.cancelID = cancelID
     version = API.version
     self.model = model
     self.audio = audio
     self.words = words
     self.idleSeconds = idleSeconds
+  }
+}
+extension Request {
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    version = try c.decode(Int.self, forKey: .version)
+    model = try c.decodeIfPresent(URL.self, forKey: .model)
+    audio = try c.decodeIfPresent(Audio.self, forKey: .audio)
+    words = try c.decode([String].self, forKey: .words)
+    idleSeconds = try c.decode(Int.self, forKey: .idleSeconds)
+    final = try c.decodeIfPresent(Bool.self, forKey: .final) ?? true
+    cancelID = try c.decodeIfPresent(UUID.self, forKey: .cancelID)
   }
 }
 public struct Response: Codable, Sendable {

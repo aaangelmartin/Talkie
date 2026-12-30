@@ -43,21 +43,22 @@ struct Recognizers: Sendable {
   }
 }
 
-actor Engine {
+package actor Engine {
+  package init() {}
   private var loaded: (directory: URL, recognizers: Recognizers)?
   private var growing: (id: UUID, samples: Int, context: BatchWindowReuseContext)?
   private typealias Job = Task<Transcript?, Error>
   private var tail: Job?
   private var jobs: [UUID: [UUID: Job]] = [:]
 
-  func cancel(_ id: UUID) {
+  package func cancel(_ id: UUID) {
     jobs[id]?.values.forEach { $0.cancel() }
     if growing?.id == id { growing = nil }
   }
 
   // An actor alone would allow vocabulary changes during a suspended decode.
   // Serialize recordings, with concurrent passes only within one recording.
-  func process(_ request: Request, final: Bool = true) async throws -> Transcript? {
+  package func process(_ request: Request, final: Bool = true) async throws -> Transcript? {
     guard request.version == API.version else { throw CocoaError(.coderInvalidValue) }
     let key = UUID()
     let job = Job { [tail] in

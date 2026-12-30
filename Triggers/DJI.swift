@@ -2,7 +2,7 @@ import Contracts
 import CoreBluetooth
 import IOBluetooth
 
-@MainActor public final class DJITrigger: Trigger {
+@MainActor public final class DJITrigger: RemoteTrigger {
   private var transport: Connection?
   private var retry: Task<Void, Never>?
   private var emit: Sink<Gesture>?

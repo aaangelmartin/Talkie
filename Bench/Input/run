@@ -1,7 +1,7 @@
 #!/bin/bash
-# From the repository root, run Triggers/.bench/run check for synthetic tests.
-# Use Triggers/.bench/run build to compile the hardware bench without running it.
-# Use Triggers/.bench/run supervised only with the operator and both microphones.
+# From the repository root, run Bench/Input/run check for synthetic tests.
+# Use Bench/Input/run build to compile the hardware bench without running it.
+# Use Bench/Input/run supervised only with the operator and both microphones.
 # Quit other button bridges, pair exactly one Mic 3 TX and select Mac speakers first.
 # Specify Mac and DJI inputs by number. Press orange once per prompt. Speak immediately
 # for ten seconds. Listen to the first two seconds locally and grade the first word.
@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 case "${1-}" in
   check|build|supervised) ;;
-  *) echo 'Usage: Triggers/.bench/run check|build|supervised'; exit 64 ;;
+  *) echo 'Usage: Bench/Input/run check|build|supervised'; exit 64 ;;
 esac
 swift build -c release --target Capture --disable-automatic-resolution
 swift build -c release --target Triggers --disable-automatic-resolution
@@ -23,6 +23,6 @@ if [[ $1 == check ]]; then
   exec .build/inputTests
 fi
 swiftc -swift-version 6 -parse-as-library -I .build/release/Modules "${objects[@]}" \
-  Triggers/.bench/Bench.swift -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
-  -Xlinker Triggers/.bench/Info.plist -o .build/TalkieInputBench
+  Bench/Input/Bench.swift -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
+  -Xlinker Bench/Input/Info.plist -o .build/TalkieInputBench
 if [[ $1 == supervised ]]; then exec .build/TalkieInputBench --supervised; fi

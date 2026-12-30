@@ -1,26 +1,19 @@
-// The Checks target deliberately does not link FluidAudio. After scripts/check build,
-// run this file as a separate executable from the repository root:
-// b=.build/release
-// swiftc -target arm64-apple-macosx26.0 -O -swift-version 6 -DSPEECH_CHECKS -I "$b/Modules" \
-//   -I .build/checkouts/FluidAudio/Sources/FastClusterWrapper/include -I .build/checkouts/FluidAudio/Sources/MachTaskSelfWrapper/include \
-//   SpeechHelper/{Engine,Signal,ModelIntegrity}.swift Tests/SpeechHelperTests.swift \
-//   "$b"/{Contracts,FluidAudio,FastClusterWrapper,MachTaskSelfWrapper}.build/*.o -lc++ -o "$b/SpeechChecks"
-// "$b/SpeechChecks" [MODEL WAV_DIRECTORY [single|sequential|parallel]]
 #if SPEECH_CHECKS
+  @testable import SpeechEngine
   import AVFoundation
   import Contracts
   import FluidAudio
   import Foundation
 
-  @main enum SpeechChecks {
+  enum SpeechChecks {
     static let words = ["Supabase", "merge", "refactor", "README", "linter", "Swift", "Docker"]
     static func main() async throws {
-      let args = CommandLine.arguments
+      let args = Array(CommandLine.arguments.dropFirst())
       let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: file) }
       try unit(file)
       print("PASS signal, prefix, duration, vocabulary and manifest")
-      guard args.count >= 3 else { return }
+      guard args.first == "speech", args.count >= 3 else { return }
       let directory = URL(fileURLWithPath: args[1])
       let fixtures = try FileManager.default.contentsOfDirectory(
         at: URL(fileURLWithPath: args[2]), includingPropertiesForKeys: nil
