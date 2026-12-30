@@ -80,14 +80,14 @@ private final class Service: NSObject, NSXPCListenerDelegate, SpeechWire, Sendab
       } catch { response.failed = true }
       response.memory = Footprint()
       reply((try? JSONEncoder().encode(response)) ?? Data())
-      let generation = lifetime.withLock {
-        $0.active -= 1
-        return $0.generation
+      let generation = lifetime.withLock { state -> Int? in
+        state.active -= 1
+        return state.active == 0 ? state.generation : nil
       }
-      DispatchQueue.global().asyncAfter(deadline: .now() + Double(timeout)) { [self] in
-        lifetime.withLock { state in
-          if state.active == 0 && state.generation == generation { exit(0) }
-        }
+      guard let generation else { return }
+      try? await Task.sleep(for: .seconds(timeout), tolerance: .zero)
+      lifetime.withLock { state in
+        if state.active == 0 && state.generation == generation { exit(0) }
       }
     }
   }

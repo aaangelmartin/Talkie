@@ -41,6 +41,7 @@ import Triggers
   private var speech: SpeechClient!
   private var store: History!
   private var work = [UUID: Task<Void, Never>]()
+  private var pastes = [UUID: Task<Void, Never>]()
   private var apps = [UUID: String]()
   private var sleep: NSObjectProtocol?
   private var preferences = Preferences()
@@ -126,12 +127,21 @@ import Triggers
         menu.show("ready")
       case .cancel(let id):
         work.removeValue(forKey: id)?.cancel()
+        pastes.removeValue(forKey: id)?.cancel()
         Task { await speech.cancel(id) }
       case .recognize(let audio):
         recognize(audio, app: apps.removeValue(forKey: audio.id) ?? "")
       case .deliver(let id, let field, let text):
-        let result = target.paste(text, into: field)
-        process(.pasted(id, result))
+        pastes[id] = Task {
+          defer { pastes[id] = nil }
+          guard !Task.isCancelled else { return }
+          guard coordinator.queue.first?.field == field else {
+            process(.pasted(id, .blocked))
+            return
+          }
+          let result = await target.paste(text, into: field)
+          if !Task.isCancelled { process(.pasted(id, result)) }
+        }
       case .enter(_, let field): target.enter(field)
       case .savedOnly: menu.show("saved")
       case .confirm: menu.show("confirm")

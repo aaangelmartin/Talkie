@@ -86,7 +86,7 @@ public struct Correction: Sendable, Codable, Equatable {
   func current() -> Field?
   func observe(_ change: @escaping Sink<Void>)
   func context(_ field: Field) async -> Context
-  func paste(_ text: String, into field: Field) -> Paste
+  func paste(_ text: String, into field: Field) async -> Paste
   func enter(_ field: Field)
   func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>)
 }

@@ -12,6 +12,7 @@ import Persistence
       print("PASS contracts and SQLite")
     }
     boundaries()
+    deliveryPolicy()
     Sequences.run()
   }
   static func contracts() async throws {
@@ -59,12 +60,14 @@ import Persistence
     destination.corrections(id, in: field) { observed = $0 }
     let correction = Correction(id, "a", "b")
     editor.correction?(correction)
-    precondition(destination.paste("test", into: field) == .verified)
+    let verified = await destination.paste("test", into: field)
+    precondition(verified == .verified)
     destination.enter(field)
     let context = await destination.context(field)
     editor.field = nil
     precondition(changes == 2 && context.nearby == "test\n" && observed == correction)
-    precondition(destination.paste("test", into: field) == .blocked)
+    let blocked = await destination.paste("test", into: field)
+    precondition(blocked == .blocked)
     for engine: any TextEngine in [Words() as any TextEngine, Literal()] {
       let words = engine.words(
         context, vocabulary: Array(repeating: "word", count: 40), app: "editor")
@@ -161,5 +164,57 @@ import Persistence
     guard case .savedOnly(id)? = state.handle(.recognized(id, "safe"), at: 4010, field: f).first
     else { fatalError() }
     print("PASS gesture boundaries and ordered callbacks")
+  }
+
+  static func deliveryPolicy() {
+    let field = Field(42, UUID(), "trusted")
+    let other = Field(42, UUID(), "trusted")
+    let file = URL(fileURLWithPath: "/virtual/clip")
+    for verified in [true, false] {
+      for enabled in [true, false] {
+        for send in [true, false] {
+          var preferences = Preferences()
+          if enabled { preferences.autoSend.insert(field.bundleID) }
+          var state = Coordinator(preferences)
+          let id = UUID()
+          @discardableResult func issue(_ event: Event, target: Field? = nil) -> [Effect] {
+            state.handle(event, at: 0, field: target ?? field, nextID: id)
+          }
+          issue(.gesture(.toggle))
+          issue(.gesture(send ? .send : .toggle))
+          issue(.closed(id, Audio(id, file, 1)))
+          guard case .deliver(id, field, "hello")? = issue(.recognized(id, "hello")).first else {
+            fatalError()
+          }
+          precondition(issue(.recognized(id, "duplicate")).isEmpty)
+          let response = issue(.pasted(id, verified ? .verified : .unverified))
+          if !send {
+            precondition(response.isEmpty)
+          } else if verified && enabled {
+            guard case .enter(id, field)? = response.first else { fatalError() }
+          } else {
+            guard case .confirm(id)? = response.first else { fatalError() }
+            precondition(issue(.gesture(.send), target: other).isEmpty)
+          }
+          precondition(issue(.pasted(id, .verified)).isEmpty)
+        }
+      }
+    }
+    for event: Event in [.lostFocus, .sleep, .gesture(.cancel)] {
+      var state = Coordinator()
+      let id = UUID()
+      _ = state.handle(.gesture(.toggle), at: 0, field: field, nextID: id)
+      _ = state.handle(.gesture(.send), at: 500, field: field)
+      _ = state.handle(.closed(id, Audio(id, file, 1)), at: 501, field: field)
+      _ = state.handle(event, at: 502, field: other)
+      let effects = state.handle(.recognized(id, "hello"), at: 503, field: field)
+      if case .gesture(.cancel) = event {
+        precondition(effects.isEmpty)
+      } else {
+        guard case .savedOnly(id)? = effects.first else { fatalError() }
+      }
+      precondition(state.handle(.pasted(id, .verified), at: 504, field: field).isEmpty)
+    }
+    print("PASS per-app send, confirmation, focus loss and cancellation")
   }
 }

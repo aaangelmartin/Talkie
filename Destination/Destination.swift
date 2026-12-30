@@ -2,6 +2,20 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import Contracts
+import Synchronization
+
+// A read is only a signal to release the queue. It cannot prove insertion.
+private final class ClipboardText: NSObject, NSPasteboardItemDataProvider, Sendable {
+  let text: String
+  let read = Mutex(false)
+  init(_ text: String) { self.text = text }
+  func pasteboard(
+    _ pasteboard: NSPasteboard?, item: NSPasteboardItem,
+    provideDataForType type: NSPasteboard.PasteboardType
+  ) {
+    if item.setString(text, forType: type) { read.withLock { $0 = true } }
+  }
+}
 
 @MainActor public final class FocusedDestination: Contracts.Destination {
   private var element: AXUIElement?
@@ -73,12 +87,26 @@ import Contracts
   }
   public func context(_ field: Field) async -> Context { Context() }
   public func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>) {}
-  public func paste(_ text: String, into field: Field) -> Paste {
-    guard !text.isEmpty, current() == field else { return .blocked }
+  private var previous: (ClipboardText, Int)?
+  public func paste(_ text: String, into field: Field) async -> Paste {
+    guard !Task.isCancelled, !text.isEmpty, current() == field else { return .blocked }
     let board = NSPasteboard.general
-    board.clearContents()
-    guard board.setString(text, forType: .string), post(9, .maskCommand, field) else {
+    if let (prior, count) = previous, count == board.changeCount, !prior.read.withLock({ $0 }) {
       return .blocked
+    }
+    let provider = ClipboardText(text)
+    let item = NSPasteboardItem()
+    guard item.setDataProvider(provider, forTypes: [.string]) else { return .blocked }
+    board.clearContents()
+    guard board.writeObjects([item]), post(9, .maskCommand, field) else { return .blocked }
+    let count = board.changeCount
+    previous = (provider, count)
+    let deadline = ContinuousClock.now + .seconds(1)
+    while !provider.read.withLock({ $0 }) && board.changeCount == count
+      && ContinuousClock.now < deadline
+    {
+      if Task.isCancelled { return .blocked }
+      try? await Task.sleep(for: .milliseconds(10))
     }
     return .unverified
   }
