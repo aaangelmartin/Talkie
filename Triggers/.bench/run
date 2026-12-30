@@ -1,0 +1,28 @@
+#!/bin/bash
+# From the repository root, run Triggers/.bench/run check for synthetic tests.
+# Use Triggers/.bench/run build to compile the hardware bench without running it.
+# Use Triggers/.bench/run supervised only with the operator and both microphones.
+# Quit other button bridges, pair exactly one Mic 3 TX and select Mac speakers first.
+# Specify Mac and DJI inputs by number. Press orange once per prompt. Speak immediately
+# for ten seconds. Listen to the first two seconds locally and grade the first word.
+# Never use private speech. A forced quit may leave PCM under the printed temp folder.
+# The matrix is 2 transports x 2 inputs x 50 trials. Link never sends a real Return.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+case "${1-}" in
+  check|build|supervised) ;;
+  *) echo 'Usage: Triggers/.bench/run check|build|supervised'; exit 64 ;;
+esac
+swift build -c release --target Capture --disable-automatic-resolution
+swift build -c release --target Triggers --disable-automatic-resolution
+objects=(.build/release/{Contracts,Triggers,Capture}.build/*.swift.o)
+if [[ $1 == check ]]; then
+  pkg=$(sed -n '/"-package-name",/{n;p;q;}' .build/release/description.json | tr -d ' ",')
+  swiftc -swift-version 6 -package-name "$pkg" -D INPUT_CHECKS -parse-as-library \
+    -I .build/release/Modules "${objects[@]}" Tests/{Capture,Triggers}Tests.swift -o .build/inputTests
+  exec .build/inputTests
+fi
+swiftc -swift-version 6 -parse-as-library -I .build/release/Modules "${objects[@]}" \
+  Triggers/.bench/Bench.swift -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
+  -Xlinker Triggers/.bench/Info.plist -o .build/TalkieInputBench
+if [[ $1 == supervised ]]; then exec .build/TalkieInputBench --supervised; fi
