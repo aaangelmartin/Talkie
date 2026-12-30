@@ -1,0 +1,8 @@
+<!-- @dsCard group="Dictation" height=225 -->
+<!DOCTYPE html><html lang="en"><head><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css"><script src="../bundle.js"></script><meta charset="utf-8"></head><body>
+<div class="col"><div class="t-frame" style="width:auto"><div class="t-plate pad"><div class="row"><button class="t-btn main" id="b" data-i="mic">Talk</button><button class="t-btn" id="e">Stop and send</button><button class="t-btn quiet" id="x">Cancel</button></div></div></div><div id="p" style="min-height:50px"></div></div>
+<script>{Talkie.init();const $=i=>document.getElementById(i);let s=0,t,c;const b=$('b'),lab=x=>b.lastChild.textContent=x,stop=()=>{clearInterval(t);clearTimeout(c)},hide=()=>{c=setTimeout(()=>{$('p').innerHTML=''},900)};
+const show=o=>{$('p').innerHTML=Talkie.pill(o);Talkie.init($('p'));$('p').querySelector('.t-talk').onclick=()=>b.click()};
+const end=send=>{stop();if(s!=1)return;s=0;lab('Talk');show({busy:1,text:'One moment…'});c=setTimeout(()=>{Talkie.sound(send?'sent':'done');show({icon:send?'ret':'check',text:send?'Sent':'Pasted'});hide()},500)};
+b.onclick=()=>{stop();if(s)return end(0);s=1;let n=0;lab('Stop');Talkie.sound('start');show({on:1,meter:1,text:'Listening',time:'0:00'});t=setInterval(()=>{n++;const e=$('p').querySelector('.t');if(e)e.textContent=(n/60|0)+':'+String(n%60).padStart(2,'0')},1000)};
+$('e').onclick=()=>end(1);$('x').onclick=()=>{if(s!=1)return;stop();s=0;lab('Talk');Talkie.sound('cancel');show({icon:'x',text:'Cancelled'});hide()}}</script></body></html>

@@ -1,0 +1,56 @@
+/* Talkie design system — generated from tokens.json */
+:root, [data-theme="graphite"] {
+  --desk: #e6e6ea;
+  --desk-ink: #4c4c52;
+  --body: #35363a;
+  --body-high: #54565c;
+  --plate: #27282b;
+  --plate-low: #1d1e20;
+  --rubber: #2f3034;
+  --groove: #0b0b0d;
+  --glass: #060607;
+  --edge: #85878e;
+  --ink: #f4f4f6;
+  --ink-soft: #b0b2b8;
+  --glass-off: #4b4d53;
+  --talk: #e95211;
+  --rec: #ff3b30;
+  --ready: #2fe05a;
+  --link: #4a9bff;
+  --danger: #ff9a90;
+  --focus: #8ab8ff;
+  --shadow-float: 0 1px 2px rgba(0,0,0,0.4), 0 18px 44px rgba(18,19,24,0.34);
+  --shadow-body: inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -1px 0 rgba(0,0,0,0.5);
+  --shadow-key: 0 0 0 1px #0b0b0d, inset 0 1px 0 rgba(255,255,255,0.17), inset 0 -2px 3px rgba(0,0,0,0.35);
+  --shadow-pressed: 0 0 0 1px #0b0b0d, inset 0 2px 4px rgba(0,0,0,0.6);
+  --shadow-glass: 0 0 0 1px #000000, 0 1px 0 1px rgba(255,255,255,0.1);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-case: 26px;
+  --radius-glass: 16px;
+  --radius-inset: 12px;
+  --radius-pill: 17px;
+  --radius-control: 10px;
+  --radius-key: 7px;
+  --dur-press: 80ms;
+  --dur-swap: 120ms;
+  --dur-show: 180ms;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-brand: "Red Hat Display", -apple-system, system-ui, sans-serif;
+}
+@font-face { font-family: "Red Hat Display"; src: url("fonts/RedHatDisplay-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+.title { font-family: var(--font-ui); font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.2px; }
+.heading { font-family: var(--font-ui); font-size: 15px; line-height: 20px; font-weight: 600; }
+.body { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: 400; }
+.body-strong { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: 600; }
+.caption { font-family: var(--font-ui); font-size: 11px; line-height: 14px; font-weight: 400; }
+.glass-text { font-family: var(--font-ui); font-size: 13px; line-height: 16px; font-weight: 600; }
+.glass-time { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: 500; }
+.wordmark { font-family: var(--font-brand); font-size: 44px; line-height: 44px; font-weight: 800; letter-spacing: -1px; }
+.headline { font-family: var(--font-brand); font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.5px; }
