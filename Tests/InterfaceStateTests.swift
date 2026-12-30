@@ -1,6 +1,7 @@
 import Contracts
 import Foundation
 import Harness
+import Interface
 
 @MainActor func interfaceStateTests() throws {
   var prefs = try JSONDecoder().decode(Preferences.self, from: Data(#"{"tapMS":240}"#.utf8))
@@ -14,6 +15,15 @@ import Harness
     let restored = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs))
     precondition(restored == prefs)
   }
+  let localization = Localization(
+    root: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
+      "Interface"))
+  var titles = [String]()
+  localization.onChange = { [weak localization] in titles.append(localization?.text("ready") ?? "")
+  }
+  localization.select(.spanish)
+  localization.select(.english)
+  precondition(titles == ["Listo", "Ready"])
   let fake = Status()
   let source: any InterfaceStatus = fake
   var seen = [InterfaceState]()

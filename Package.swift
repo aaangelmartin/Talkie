@@ -19,7 +19,8 @@ let package = Package(
       name: "Talkie", dependencies: ["Contracts"] + adapters.map { .byName(name: $0) }, path: "App"),
     .target(name: "Harness", dependencies: ["Contracts", "Core"], path: "Harness"),
     .executableTarget(
-      name: "Checks", dependencies: ["Harness", "Contracts", "Persistence", "Core", "Language"],
+      name: "Checks",
+      dependencies: ["Harness", "Contracts", "Persistence", "Core", "Language", "Interface"],
       path: "Tests"),
   ]
     + adapters.map {

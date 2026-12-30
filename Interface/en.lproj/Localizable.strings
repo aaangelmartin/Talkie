@@ -5,3 +5,7 @@
 "confirm" = "Check the paste and press Return yourself";
 "ready" = "Ready";
 "recording" = "Recording";
+"language" = "Language";
+"language.system" = "System";
+"language.en" = "English";
+"language.es" = "Spanish";

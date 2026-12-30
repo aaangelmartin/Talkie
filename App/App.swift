@@ -68,6 +68,17 @@ import Triggers
         at: base, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
       store = try History(base.appendingPathComponent("history.sqlite"))
       preferences = try store.preferences()
+      menu.strings.select(preferences.interfaceLanguage)
+      menu.choose = { [weak self] language in
+        guard let self else { return }
+        do {
+          var next = self.preferences
+          next.interfaceLanguage = language
+          try self.store.update(next)
+          self.preferences = next
+          self.menu.strings.select(language)
+        } catch { self.menu.show("error") }
+      }
       coordinator = Coordinator(preferences)
       recorder = DefaultRecorder(directory: base)
       speech = SpeechClient(model: base.appendingPathComponent("parakeet-ultra"))
