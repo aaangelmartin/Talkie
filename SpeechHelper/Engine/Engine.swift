@@ -1,3 +1,4 @@
+import ModelAssets
 import Contracts
 import FluidAudio
 import Foundation

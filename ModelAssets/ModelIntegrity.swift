@@ -1,9 +1,9 @@
 import CryptoKit
 import Foundation
 
-enum ModelIntegrity {
+package enum ModelIntegrity {
   // Compiled into the signed helper. Keep in sync with scripts/ultra.sha256.
-  static let files = [
+  package static let files = [
     "Decoder.mlmodelc/analytics/coremldata.bin":
       "fe92b6cfaa012abd5248c0bc877832f19807015abffc60d87b8ccc8ccb48b3b5",
     "Decoder.mlmodelc/coremldata.bin":
@@ -43,7 +43,7 @@ enum ModelIntegrity {
     "parakeet_vocab.json": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735",
   ]
 
-  static func verify(_ directory: URL) throws {
+  package static func verify(_ directory: URL) throws {
     guard directory.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
     var remaining = files
     let root = directory.standardizedFileURL
@@ -69,7 +69,7 @@ enum ModelIntegrity {
     guard remaining.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
   }
 
-  private static func digest(_ file: URL) throws -> String {
+  package static func digest(_ file: URL) throws -> String {
     // Hash the file-backed mapping directly, without a model-sized heap copy.
     let bytes = try Data(contentsOf: file, options: .alwaysMapped)
     return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()

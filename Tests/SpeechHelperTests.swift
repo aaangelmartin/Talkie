@@ -1,3 +1,4 @@
+import ModelAssets
 #if SPEECH_CHECKS
   @testable import SpeechEngine
   import AVFoundation

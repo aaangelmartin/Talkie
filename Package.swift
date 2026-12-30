@@ -12,24 +12,25 @@ let package = Package(
       revision: "07346bf506b60968f88054d58d21e2e0fd66417a", traits: [])
   ],
   targets: [
-    .target(name: "Session", dependencies: ["Contracts", "Core"], path: "App/Session"),
+    .target(name: "Session", dependencies: ["Contracts", "Core", "Rewrite"], path: "App/Session"),
     .executableTarget(name: "PasteTarget", path: "Bench/PasteTarget", exclude: ["build"]),
+    .target(name: "ModelAssets", dependencies: ["Contracts"], path: "ModelAssets"),
     .target(name: "Contracts", path: "Contracts"),
     .target(
-      name: "SpeechEngine", dependencies: ["Contracts", "FluidAudio"], path: "SpeechHelper/Engine",
+      name: "SpeechEngine", dependencies: ["Contracts", "ModelAssets", "FluidAudio"], path: "SpeechHelper/Engine",
       swiftSettings: [.unsafeFlags(["-enable-testing"])]),
     .executableTarget(
       name: "SpeechHelper", dependencies: ["Contracts", "SpeechEngine"], path: "SpeechHelper",
       exclude: ["Engine"]),
     .executableTarget(
-      name: "Talkie", dependencies: ["Contracts", "Session", "Harness"] + adapters.map { .byName(name: $0) },
+      name: "Talkie", dependencies: ["Contracts", "Session", "Harness", "ModelAssets"] + adapters.map { .byName(name: $0) },
       path: "App", exclude: ["Session"]),
     .target(name: "Harness", dependencies: ["Contracts", "Core", "Language", "Session"], path: "Harness"),
     .executableTarget(
       name: "Checks",
       dependencies: [
         "Harness", "Contracts", "Persistence", "Core", "Language", "Interface", "Capture",
-        "Triggers", "Destination", "SpeechEngine", "Session", "Rewrite",
+        "Triggers", "Destination", "SpeechEngine", "Session", "Rewrite", "ModelAssets",
       ],
       path: "Tests",
       swiftSettings: [
