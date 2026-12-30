@@ -58,6 +58,7 @@ Schema 2 keeps every correction in insertion order. Schema 1 only retained survi
 
 ```sh
 .build/release/Checks pill                 # on screen for 3 s: pill size, and clicks on pill and guide
+.build/release/Checks clicks               # real clicks all over the guide and the pill; borrows the pointer
 .build/release/Checks interface            # pill rules, window rules and wiring over simulators
 .build/release/Checks snapshots <folder>   # every screen at 2x in both languages, nothing on screen
 .build/Talkie.app/Contents/MacOS/Talkie --idle windows   # memory at rest and after drawing every window

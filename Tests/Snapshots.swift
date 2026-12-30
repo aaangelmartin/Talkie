@@ -302,3 +302,63 @@ private extension Finish {
   windows.close(.guide)
   withExtendedLifetime(pill) { print("PASS pill window follows its text, and clicks arrive") }
 }
+
+/// `Checks clicks`: real clicks over the guide and the pill, with an opaque window behind that
+/// catches whatever goes through. It borrows the pointer for a moment.
+@MainActor func clicksOnScreen() async throws {
+  let w = Workspace()
+  w.devices.grants = [.microphone: .allowed, .accessibility: .allowed]
+  w.devices.model = .ready
+  let area = NSScreen.main!.visibleFrame
+  let net = NSWindow(contentRect: area.insetBy(dx: 40, dy: 10), styleMask: [.borderless], backing: .buffered, defer: false)
+  net.isReleasedWhenClosed = false
+  net.backgroundColor = .darkGray
+  net.level = .floating
+  net.orderFrontRegardless()
+  var hits = [ObjectIdentifier: Int]()
+  let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+    if let window = event.window { hits[ObjectIdentifier(window), default: 0] += 1 }
+    return nil
+  }
+  let windows = Windows(Localization())
+  windows.show(.guide, title: "Talkie", size: NSSize(width: 520, height: 577), GuideView(w, Localization()) {})
+  let guide = NSApp.windows.first { $0.styleMask.contains(.titled) && $0.isVisible }!
+  guide.level = .floating
+  guide.orderFrontRegardless()
+  let pill = PillController(w, Localization())
+  w.started = Date()
+  w.capture = .recording
+  try await Task.sleep(for: .milliseconds(700))
+  let panel = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents && $0 is NSPanel }.first!
+  var missed = 0
+  let pointer = CGEvent(source: nil)!.location, top = NSScreen.screens[0].frame.maxY
+  for window in [guide, panel] {
+    hits = [:]
+    let f = window.frame
+    var sent = 0
+    for x in [0.06, 0.25, 0.4, 0.62, 0.94] {
+      for y in [0.03, 0.1, 0.5, 0.9, 0.97] {
+        let point = CGPoint(x: f.minX + f.width * x, y: top - (f.minY + f.height * y))
+        for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+          CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+        }
+        sent += 1
+        for _ in 0..<20 where hits.values.reduce(0, +) < sent { try await Task.sleep(for: .milliseconds(10)) }
+        if hits.values.reduce(0, +) < sent {
+          print("nobody got", x, y)
+          sent -= 1
+        }
+      }
+    }
+    try await Task.sleep(for: .milliseconds(150))
+    let got = hits[ObjectIdentifier(window)] ?? 0
+    print(window === guide ? "guide" : "pill", "received", got, "of", sent, "through", hits[ObjectIdentifier(net)] ?? 0)
+    missed += sent - got
+  }
+  CGWarpMouseCursorPosition(pointer)
+  monitor.map(NSEvent.removeMonitor)
+  withExtendedLifetime(pill) { net.close() }
+  precondition(missed == 0, "Clicks went through")
+  print("PASS clicks land on the guide and the pill")
+}

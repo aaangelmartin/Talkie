@@ -62,6 +62,7 @@ final class Hosting<Content: View>: NSHostingView<Content> {
     }
     panel = make()
     shadow = make()
+    panel.ignoresMouseEvents = false
     shadow.ignoresMouseEvents = true
     shadow.setAccessibilityElement(false)
     shadow.contentView = NSHostingView(rootView:

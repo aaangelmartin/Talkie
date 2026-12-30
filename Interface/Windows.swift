@@ -31,6 +31,8 @@ final class CaseWindow: NSWindow {
     titleVisibility = .hidden
     isOpaque = false
     backgroundColor = .clear
+    // Said out loud: by default macOS lets clicks through wherever it finds a clear window thin.
+    ignoresMouseEvents = false
     appearance = NSAppearance(named: .darkAqua)
     isMovableByWindowBackground = true
     tabbingMode = .disallowed
@@ -94,6 +96,7 @@ final class CaseWindow: NSWindow {
     NSApp.setActivationPolicy(.regular)
     NSApp.activate()
     open[kind]?.makeKeyAndOrderFront(nil)
+    open[kind]?.orderFrontRegardless()
   }
   func close(_ kind: Kind) { open[kind]?.close() }
   func rename(_ kind: Kind, _ title: String) { open[kind]?.title = title }

@@ -21,6 +21,14 @@ import Persistence
     if CommandLine.arguments.dropFirst().first == "snapshots", let folder = CommandLine.arguments.last {
       return try Snapshots.write(to: URL(fileURLWithPath: folder))
     }
+    if CommandLine.arguments.last == "clicks" {
+      NSApplication.shared.setActivationPolicy(.accessory)
+      Task {
+        do { try await clicksOnScreen() } catch { print(error) }
+        exit(0)
+      }
+      return NSApp.run()
+    }
     if CommandLine.arguments.last == "pill" {
       _ = NSApplication.shared
       return try await pillOnScreen()
