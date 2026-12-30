@@ -9,3 +9,5 @@
 "language.system" = "Sistema";
 "language.en" = "Inglés";
 "language.es" = "Español";
+"retry" = "Reiniciando el reconocimiento. Tu audio está guardado.";
+"waiting" = "Esperando el reconocimiento. Tu audio está guardado.";

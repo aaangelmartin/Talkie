@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-all}" in
   states) scripts/test states ;;
-  build) scripts/build; scripts/test; scripts/bundle --built ;;
+  build) scripts/build; scripts/test; scripts/bundle --built; Bench/PasteTarget/build --built ;;
   sign) codesign --verify --deep --strict --verbose=2 .build/Talkie.app
         codesign -dv .build/Talkie.app 2>&1 | grep -E 'Authority|Signature|Identifier' ;;
   privacy|strings) scripts/audit "$1" ;;

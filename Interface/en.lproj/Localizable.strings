@@ -9,3 +9,5 @@
 "language.system" = "System";
 "language.en" = "English";
 "language.es" = "Spanish";
+"retry" = "Restarting speech recognition. Your audio is saved.";
+"waiting" = "Waiting for speech recognition. Your audio is saved.";

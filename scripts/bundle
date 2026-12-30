@@ -32,7 +32,7 @@ plutil -lint "$1/Info.plist"
 }
 write_info "$helper" SpeechHelper .SpeechHelper 'XPC!' '<key>XPCService</key><dict><key>ServiceType</key><string>Application</string></dict>'
 write_info "$app" Talkie '' APPL '<key>LSUIElement</key><true/>
-<key>NSBluetoothAlwaysUsageDescription</key><string>Test DJI Mic 3 hardware button presses.</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to DJI Mic 3 to control dictation.</string>
 <key>NSMicrophoneUsageDescription</key><string>Record your dictation locally.</string>
 <key>NSAccessibilityUsageDescription</key><string>Detect the shortcut and paste into the focused field.</string>'
 scripts/sign

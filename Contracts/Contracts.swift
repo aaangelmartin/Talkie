@@ -147,12 +147,12 @@ public protocol Rewriter: Sendable {
   func rewrite(selection: String, instruction: String) async throws -> String
 }
 
-@MainActor public protocol InputRecorder: Recorder {
+@MainActor public protocol InputRecorder: AnyObject, Recorder {
   var microphoneUID: String? { get set }
   var ready: Bool { get }
   func prepareForSleep()
 }
-@MainActor public protocol RemoteTrigger: Trigger {
+@MainActor public protocol RemoteTrigger: AnyObject, Trigger {
   var enabled: Bool { get set }
   var connected: Bool { get }
   var onConnection: Sink<Bool>? { get set }

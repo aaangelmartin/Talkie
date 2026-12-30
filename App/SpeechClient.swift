@@ -24,14 +24,14 @@ actor SpeechClient: Speech {
     return status
   }
   func prepare() async throws { _ = try await call(Request(model: model)) }
-  func advance(_ audio:Audio) async throws {
+  func advance(_ audio: Audio) async throws {
     try Task.checkCancellation()
-    _=try await call(Request(model:model,audio:audio,final:false))
+    _ = try await call(Request(model: model, audio: audio, final: false))
   }
   func cancel(_ id: UUID) async {
     tasks[id]?.cancel()
     if pid != 0 || status == .loading {
-      _ = try? await exchange(JSONEncoder().encode(Request(model:nil,cancelID:id)))
+      _ = try? await exchange(JSONEncoder().encode(Request(model: nil, cancelID: id)))
     }
   }
   private var tasks = [UUID: Task<Transcript, Error>]()
@@ -51,12 +51,15 @@ actor SpeechClient: Speech {
     status = .loading
     let payload = try JSONEncoder().encode(request)
     do {
-      let response=try await exchange(payload)
+      let response = try await exchange(payload)
       guard !response.failed else { throw CocoaError(.fileReadCorruptFile) }
       status = .ready
-      pid=response.pid
+      pid = response.pid
       return response
-    } catch { status = .failed; throw error }
+    } catch {
+      status = .failed
+      throw error
+    }
   }
   private func exchange(_ payload: Data) async throws -> Response {
     let connection = NSXPCConnection(serviceName: API.service)

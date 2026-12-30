@@ -1,36 +1,63 @@
 import Contracts
 import Foundation
 
-@MainActor public final class Controls: Trigger {
+@MainActor public final class Controls: RemoteTrigger {
+  public var enabled = false
+  public var connected = false { didSet { onConnection?(connected) } }
+  public var onConnection: Sink<Bool>?
   private var emit: Sink<Gesture>?
   public init() {}
   public func start(_ emit: @escaping Sink<Gesture>) { self.emit = emit }
   public func fire(_ gesture: Gesture) { emit?(gesture) }
   public func stop() { emit = nil }
 }
-@MainActor public final class Microphone: Recorder {
+@MainActor public final class Microphone: InputRecorder {
+  public var microphoneUID: String?
+  public var ready = false
+  public var samples = 16000
+  public func prepareForSleep() {
+    if let a = audio { audio = Audio(a.id, a.file, a.samples, incomplete: true) }
+    ready = false
+  }
   private var audio: Audio?
   public init() {}
   public func start(_ id: UUID, emit: @escaping Sink<RecordingEvent>) throws {
     guard audio == nil else { throw CocoaError(.fileWriteFileExists) }
-    let clip = Audio(id, URL(fileURLWithPath: "/virtual/clip.pcm"), 16000)
+    let clip = Audio(id, URL(fileURLWithPath: "/virtual/clip.pcm"), samples)
     audio = clip
+    ready = true
     emit(.level(id, 0.5))
     emit(.committed(clip))
   }
   public func finish() -> Audio? {
-    defer { audio = nil }
+    defer {
+      audio = nil
+      ready = false
+    }
     return audio
   }
-  public func discard() { audio = nil }
+  public func discard() {
+    audio = nil
+    ready = false
+  }
 }
 public actor Voice: Speech {
   private var status = ModelState.idle
+  public private(set) var prefixes = [Audio]()
+  public private(set) var attempts = [Audio]()
+  private var fail = false
+  public func crashNext() { fail = true }
+  public func advance(_ audio: Audio) { prefixes.append(audio) }
   private var cancelled = Set<UUID>()
   public init() {}
   public func prepare() { status = .ready }
   public func state() -> ModelState { status }
   public func transcribe(_ audio: Audio, words: [String]) throws -> Transcript {
+    attempts.append(audio)
+    if fail {
+      fail = false
+      throw CocoaError(.xpcConnectionInterrupted)
+    }
     if cancelled.contains(audio.id) { throw CancellationError() }
     return Transcript("plain", biased: words.first)
   }
@@ -39,18 +66,44 @@ public actor Voice: Speech {
 @MainActor public final class Editor: Destination {
   public var field: Field? { didSet { change?(()) } }
   public private(set) var text = ""
+  public var willPaste: (() -> Void)?
+  public var selectionRange: NSRange?
+  public var excluded = Set<String>(), electron = Set<String>()
+  public func configure(excluded: Set<String>, electron: Set<String>) {
+    self.excluded = excluded
+    self.electron = electron
+  }
+  public func replace(_ replacement: String, into field: Field, selection: String, range: NSRange)
+    async -> Paste
+  {
+    guard field == current(), range == selectionRange, let r = Range(range, in: text),
+      text[r].utf16.elementsEqual(selection.utf16)
+    else { return .blocked }
+    text.replaceSubrange(r, with: replacement)
+    return .verified
+  }
   public var correction: Sink<Correction>?
   private var change: Sink<Void>?
   public init() {}
-  public func current() -> Field? { field }
+  public func current() -> Field? {
+    guard let field, !excluded.contains(field.bundleID) else { return nil }
+    return field
+  }
   public func observe(_ change: @escaping Sink<Void>) { self.change = change }
   public func context(_ field: Field) async -> Context {
     var c = Context()
-    if field == self.field { c.nearby = text }
+    if field == current() {
+      c.nearby = text
+      if let selectionRange, let range = Range(selectionRange, in: text) {
+        c.selectionRange = selectionRange
+        c.selection = String(text[range])
+      }
+    }
     return c
   }
   public func paste(_ text: String, into field: Field) -> Paste {
-    guard field == self.field && !text.isEmpty else { return .blocked }
+    guard field == current() && !text.isEmpty else { return .blocked }
+    willPaste?()
     self.text += text
     return .verified
   }

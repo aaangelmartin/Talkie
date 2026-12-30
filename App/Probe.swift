@@ -33,22 +33,23 @@ enum Probe {
     }
     print("Nonempty transcript", decoding.duration(to: .now), before.memory)
     if model != nil {
-      let short = try Data(contentsOf:file)
-      guard count > 0, count <= 15*API.sampleRate else { throw CocoaError(.fileReadCorruptFile) }
-      let pair = try await client.transcribe(Audio(UUID(),file,count),words:["Swift","Docker"])
+      let short = try Data(contentsOf: file)
+      guard count > 0, count <= 15 * API.sampleRate else { throw CocoaError(.fileReadCorruptFile) }
+      let pair = try await client.transcribe(
+        Audio(UUID(), file, count), words: ["Swift", "Docker"])
       guard pair.plain == text, pair.biased != nil else { throw CocoaError(.coderInvalidValue) }
-      let stream=UUID()
-      var data=Data()
-      while data.count < 60*API.sampleRate*4 { data.append(short) }
-      try data.prefix(60*API.sampleRate*4).write(to:file)
-      for second in stride(from:16,to:60,by:5) {
-        try await client.advance(Audio(stream,file,second*API.sampleRate))
+      let stream = UUID()
+      var data = Data()
+      while data.count < 60 * API.sampleRate * 4 { data.append(short) }
+      try data.prefix(60 * API.sampleRate * 4).write(to: file)
+      for second in stride(from: 16, to: 60, by: 5) {
+        try await client.advance(Audio(stream, file, second * API.sampleRate))
       }
-      let ahead=try await client.transcribe(Audio(stream,file,60*API.sampleRate),words:[])
-      let fresh=try await client.transcribe(Audio(UUID(),file,60*API.sampleRate),words:[])
+      let ahead = try await client.transcribe(Audio(stream, file, 60 * API.sampleRate), words: [])
+      let fresh = try await client.transcribe(Audio(UUID(), file, 60 * API.sampleRate), words: [])
       guard !ahead.plain.isEmpty, ahead == fresh else { throw CocoaError(.coderInvalidValue) }
       print("PASS XPC two passes and 60 s committed-prefix equality")
-      try short.write(to:file)
+      try short.write(to: file)
     }
     let recovery = ContinuousClock.now
     guard kill(before.pid, SIGKILL) == 0 else { throw CocoaError(.xpcConnectionInvalid) }

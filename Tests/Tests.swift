@@ -13,6 +13,7 @@ import Persistence
     }
     if CommandLine.arguments.last != "states" {
       try await contracts()
+      try await sessionTests()
       try CaptureTests.run()
       try TriggersTests.run()
       await DestinationTests.main()

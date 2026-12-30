@@ -6,6 +6,7 @@ import Contracts
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let status = NSMenuItem(), permissions = NSMenuItem(), quit = NSMenuItem(),
     languages = NSMenuItem()
+  public var connected = false { didSet { show(statusKey) } }
   private var statusKey = "ready"
   public let strings = Localization()
   public var choose: ((InterfaceLanguage) -> Void)?
@@ -46,7 +47,8 @@ import Contracts
   public func show(_ key: String) {
     statusKey = key
     status.title = strings.text(key)
-    item.button?.title = key == "recording" ? "🔴" : (key == "ready" ? "🟢" : "🎙!")
+    item.button?.title =
+      key == "recording" ? "🔴" : (key == "ready" ? (connected ? "🔵" : "🟢") : "🎙!")
     item.button?.toolTip = status.title
   }
   @objc private func request() {
