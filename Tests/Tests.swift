@@ -17,6 +17,13 @@ import Persistence
       try crashChild()
       exit(99)
     }
+    if CommandLine.arguments.dropFirst().first == "snapshots", let folder = CommandLine.arguments.last {
+      return try Snapshots.write(to: URL(fileURLWithPath: folder))
+    }
+    if CommandLine.arguments.last == "interface" {
+      try interfaceStateTests()
+      return try await feedbackTests()
+    }
     if CommandLine.arguments.last == "terms" { return LanguageTests.bench(requireTerms: true) }
     if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
@@ -43,6 +50,7 @@ import Persistence
       try await SpeechChecks.main()
       print("RUN interfaceStateTests")
       try interfaceStateTests()
+      try await feedbackTests()
       print("RUN persistenceTests")
       try persistenceTests()
       print("PASS contracts and SQLite")

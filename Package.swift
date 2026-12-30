@@ -42,7 +42,7 @@ let package = Package(
       .target(
         name: $0, dependencies: $0 == "Persistence" ? ["Contracts", "Language"] : ["Contracts"], path: $0,
         exclude: $0 == "Interface" ? ["es.lproj", "en.lproj"] : [],
-        swiftSettings: $0 == "Destination" ? [.unsafeFlags(["-enable-testing"])] : [])
+        swiftSettings: ["Destination", "Interface"].contains($0) ? [.unsafeFlags(["-enable-testing"])] : [])
     },
   swiftLanguageModes: [.v6]
 )
