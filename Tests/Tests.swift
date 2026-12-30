@@ -7,9 +7,14 @@ import Persistence
 
 @main @MainActor enum Checks {
   static func main() async throws {
+    if CommandLine.arguments.dropFirst().first == "--crash-stage" {
+      try crashChild()
+      exit(99)
+    }
     if CommandLine.arguments.last != "states" {
       try await contracts()
       try interfaceStateTests()
+      try persistenceTests()
       print("PASS contracts and SQLite")
     }
     boundaries()

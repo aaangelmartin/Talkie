@@ -45,6 +45,17 @@ import Triggers
   private var apps = [UUID: String]()
   private var sleep: NSObjectProtocol?
   private var preferences = Preferences()
+  private var recovered = [Audio]()
+
+  // Orphans are available for an explicit retry only. They never enter the delivery queue.
+  private func maintain(_ base: URL) {
+    var active = Set(work.keys)
+    if let id = coordinator.capture?.id { active.insert(id) }
+    do { recovered = try store.maintainAudio(in: base, excluding: active) } catch {
+      menu.show("error")
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.maintain(base) }
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     do {
@@ -74,6 +85,7 @@ import Triggers
         }
         return
       }
+      maintain(base)
       guard AXIsProcessTrusted() else {
         menu.show("permissions")
         return
