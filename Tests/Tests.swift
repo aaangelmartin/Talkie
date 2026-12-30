@@ -7,9 +7,11 @@ import Persistence
 
 @main @MainActor enum Checks {
   static func main() async throws {
+    if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
       try await contracts()
       print("PASS contracts and SQLite")
+      LanguageTests.run()
     }
     boundaries()
     deliveryPolicy()
