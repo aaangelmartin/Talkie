@@ -80,7 +80,7 @@ import SwiftUI
     let list = NSMenu()
     let entries: [(String, Selector, String)] = [
       (strings.text("history"), #selector(showHistory), ""), (strings.text("guide"), #selector(showGuide), ""),
-      (strings.text("about"), #selector(showAbout), ""), (strings.text("quit"), #selector(quit), "q"),
+      (strings.text("about"), #selector(showAboutSection), ""), (strings.text("quit"), #selector(quit), "q"),
     ]
     for (title, action, key) in entries {
       if key == "q" { list.addItem(.separator()) }
@@ -147,7 +147,7 @@ import SwiftUI
     prepare()
     place.section = section
     windows.show(
-      .settings, title: strings.text("settings"), size: NSSize(width: 700, height: 413), resizes: true,
+      .settings, title: strings.text("settings"), size: NSSize(width: 700, height: 476), resizes: true,
       SettingsView(workspace: workspace, strings: strings, routes: routes, place: place))
   }
   @objc public func showHistory() {
@@ -167,6 +167,7 @@ import SwiftUI
         self?.windows.close(.guide)
       })
   }
+  @objc private func showAboutSection() { showSettings(.about) }
   @objc public func showAbout() {
     closeMenu()
     windows.show(.about, title: strings.text("about"), size: NSSize(width: 520, height: 480), AboutView(strings))
@@ -181,7 +182,7 @@ import SwiftUI
   public func rehearse() {
     for view in [
       AnyView(MenuView(workspace: workspace, strings: strings, routes: routes)),
-      AnyView(SettingsView(workspace: workspace, strings: strings, routes: routes, place: place).frame(width: 700, height: 413)),
+      AnyView(SettingsView(workspace: workspace, strings: strings, routes: routes, place: place).frame(width: 700, height: 476)),
       AnyView(HistoryView(workspace: workspace, strings: strings).frame(width: 560, height: 480)),
       AnyView(GuideView(workspace, strings) {}.frame(height: 577)), AnyView(AboutView(strings).frame(width: 520, height: 480)),
     ] { _ = Gallery.draw(view, composes: false) }

@@ -8,7 +8,7 @@ function meter(el,live){const N=18;el.setAttribute('viewBox','0 0 88 24');if(el.
  draw(i=>W[i]);if(!live)return;const m=matchMedia('(prefers-reduced-motion: reduce)');let id=0,t=0;
  const go=()=>{clearInterval(id);if(m.matches)return draw(i=>W[i]);id=setInterval(()=>{t++;draw(i=>Math.abs(Math.sin(t*.5+i*.8)*Math.sin(t*.19+i*.33))*(.45+.55*Math.sin((i+.5)/N*Math.PI)))},80)};m.addEventListener('change',go);go()}
 /* sounds: contacts [start s, pitch, gain] and static [start s, length s, from Hz, to Hz, gain]. Same parts as Tone.samples() */
-const S={start:[[0,1,1],[.019,1.7,.55],[.032,.045,1500,1500,.3]],done:[[0,.07,1500,1100,.45],[.066,1.25,.8]],sent:[[0,1,.8],[.02,.13,500,2600,.5],[.15,1.6,1]],cancel:[[0,1,.8],[.085,.62,.9]],error:[[0,.55,1],[.14,.55,1]]};
+const S={press:[[0,1,1],[.019,1.7,.55]],start:[[0,.05,1500,1500,.5],[.05,1.7,.6]],done:[[0,.07,1500,1100,.45],[.066,1.25,.8]],sent:[[0,1,.8],[.02,.13,500,2600,.5],[.15,1.6,1]],cancel:[[0,1,.8],[.085,.62,.9]],error:[[0,.55,1],[.14,.55,1]]};
 let ac;function sound(n){ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const R=48000,b=ac.createBuffer(1,R*.29,R),m=b.getChannelData(0);let peak=0;
  S[n].forEach(q=>{let l=0,d=0;const pass=(x,c,w)=>{const f=2*Math.sin(Math.PI*Math.min(c,7000)/R);l+=f*d;d+=f*(x-l-w*d);return d*w},r=()=>Math.random()*2-1,a=q[0]*R|0;
   if(q.length==3)for(let i=0;i<R*.06&&a+i<m.length;i++){const t=i/R;m[a+i]+=q[2]*Math.min(1,t/.0004)*(1.5*pass(r(),2100*q[1],.9)*Math.exp(-t*150)+.5*Math.sin(2*Math.PI*165*q[1]*t)*Math.exp(-t*75))}

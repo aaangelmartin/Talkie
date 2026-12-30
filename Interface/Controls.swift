@@ -89,6 +89,47 @@ extension ButtonStyle where Self == Rubber {
   static var quiet: Rubber { Rubber(kind: .quiet) }
   static var danger: Rubber { Rubber(kind: .danger) }
 }
+/// One of the two buttons on the side of a DJI Mic 3, as they look on it.
+struct MicKey: View {
+  let orange: Bool
+  var body: some View {
+    Group {
+      if orange {
+        Color.clear.frame(width: 5.4, height: 20).skin(.talkSlot, .capsule)
+      } else {
+        Image(systemName: "link").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(-45)).soft()
+      }
+    }
+    .frame(width: 19, height: 32).skin(.talk, .capsule, control: true).accessibilityHidden(true)
+  }
+}
+/// Copies and says so in the same place: a tick for a moment.
+struct CopyButton: View {
+  let strings: Localization
+  var labelled = false
+  let copy: () -> Void
+  @State private var copied = 0
+  @State private var shown = false
+  var body: some View {
+    Button {
+      copy()
+      (shown, copied) = (true, copied + 1)
+    } label: {
+      if labelled {
+        if shown { Icon("checkmark") }
+        Text(strings.text(shown ? "copied" : "copyText"))
+      } else {
+        Icon(shown ? "checkmark" : "square.on.square").foregroundStyle((shown ? Tint.ready : .inkSoft).color)
+      }
+    }
+    .buttonStyle(Rubber(kind: labelled ? .regular : .quiet))
+    .accessibilityLabel(strings.text(shown ? "copied" : "copyText"))
+    .task(id: copied) {
+      guard copied > 0, (try? await Task.sleep(for: .seconds(1.4))) != nil else { return }
+      shown = false
+    }
+  }
+}
 /// A button without a key of its own: rows, sections and segments draw themselves.
 struct Bare: ButtonStyle {
   let shape: Corner

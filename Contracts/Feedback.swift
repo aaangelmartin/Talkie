@@ -20,6 +20,14 @@ import Foundation
     case .send, .cancel: workspace.held = false
     default: break
     }
+    if workspace.practising, workspace.capture == .recording {
+      switch gesture {
+      case .press, .toggle, .orange: workspace.tried.insert(.talk)
+      case .send, .link: workspace.tried.insert(.send)
+      case .cancel: workspace.tried.insert(.cancel)
+      default: break
+      }
+    }
     if Self.starts(gesture) {
       quiet = false
       attempt = workspace.capture == .idle && workspace.queued == 0 && workspace.proposal == nil

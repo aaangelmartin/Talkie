@@ -72,7 +72,7 @@ def privacy():
     for folder in ("App","Capture","Contracts","Core","Destination","Harness","Interface","Language",
                    "ModelAssets","Persistence","Rewrite","SpeechHelper","Triggers"):
         for file in Path(folder).rglob("*.swift"):
-            if file != Path("ModelAssets/Download.swift") and network.search(file.read_bytes()):
+            if file not in {Path("ModelAssets/Download.swift"), Path("Interface/Links.swift")} and network.search(file.read_bytes()):
                 sys.exit(f"Review unexpected network access in {file}")
     print("PASS source tree privacy patterns and network API allowlist")
 

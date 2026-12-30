@@ -107,6 +107,8 @@ public struct Preferences: Sendable, Codable, Equatable {
   public var snippets = [String: String](), styles = [String: String]()
   /// The first-run guide has been finished or skipped.
   public var onboarded = false
+  /// Keep a small pill on screen between dictations.
+  public var alwaysPill = false
   public init() {}
 }
 public enum Intent: Sendable, Equatable {

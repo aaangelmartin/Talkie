@@ -156,8 +156,7 @@ struct MenuView: View {
           detail: entry.place(workspace, strings) + " · " + strings.ago(entry.date, now: now ?? Date()),
           oneLine: true, compact: true, lead: { EmptyView() }
         ) {
-          Button { workspace.perform(.copyEntry(entry.audio.id)) } label: { Icon("square.on.square") }
-            .buttonStyle(.quiet).accessibilityLabel(strings.text("copyText"))
+          CopyButton(strings: strings) { workspace.perform(.copyEntry(entry.audio.id)) }
         }
         .contentShape(Rectangle())
         .onTapGesture { routes.history() }

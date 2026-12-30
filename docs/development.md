@@ -66,7 +66,9 @@ Schema 2 keeps every correction in insertion order. Schema 1 only retained survi
 
 Keep the snapshots out of the repository.
 
-## Interface API v1.6
+## Interface API v1.7
+
+New in 1.7: actions `cancel` and `alwaysPill(Bool)`, `Preferences.alwaysPill`, `Workspace.tried` with the moves made in the guide, and the `press` tone, which answers a confirmed key before the microphone opens.
 
 The host owns one `@MainActor @Observable Contracts.Workspace` through `Console.workspace`. Read it directly in SwiftUI or use Observation tracking. The host updates it on the main actor. Views send `workspace.perform(action)` and do not write device state.
 

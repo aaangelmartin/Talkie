@@ -14,7 +14,7 @@ Private, lightweight dictation for the Mac. Press a key, talk, and the text land
 
 </div>
 
-> **In development.** The engine and the interface are built and tested without hardware. Real microphones, permissions and stable signing still need validation before v0.1.0. See [Development](docs/development.md).
+> **In development.** [v0.1.0](https://github.com/aaangelmartin/Talkie/releases/tag/v0.1.0) works day to day on the author's Mac and v0.2.0 is under way. There is no download yet: build it from source. See [Development](docs/development.md).
 
 ## How it works
 
@@ -62,6 +62,6 @@ The app is built from the same parts as the walkie in the picture. See the [desi
 
 ## License
 
-[Apache 2.0](LICENSE). The speech model, Parakeet Ultra, has its own license (CC BY 4.0).
+Made by [Ángel Martín](https://aaangelmartin.com). [Apache 2.0](LICENSE). The speech model, Parakeet Ultra, has its own license (CC BY 4.0).
 
 Talkie is an independent project. It is not affiliated with DJI or with other products named Talkie.

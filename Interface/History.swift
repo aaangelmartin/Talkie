@@ -49,10 +49,9 @@ struct HistoryRow: View {
           .buttonStyle(.quiet)
         }
         if missed {
-          Button(strings.text("copyText")) { workspace.perform(.copyEntry(entry.audio.id)) }.buttonStyle(.rubber)
+          CopyButton(strings: strings, labelled: true) { workspace.perform(.copyEntry(entry.audio.id)) }
         } else if entry.edits.isEmpty || open {
-          Button { workspace.perform(.copyEntry(entry.audio.id)) } label: { Icon("square.on.square") }
-            .buttonStyle(.quiet).accessibilityLabel(strings.text("copyText"))
+          CopyButton(strings: strings) { workspace.perform(.copyEntry(entry.audio.id)) }
         }
       }
       if open && !entry.edits.isEmpty {

@@ -33,7 +33,7 @@ import Foundation
   private var contexts = [UUID: Task<Context, Never>]()
   private var prefixes = [UUID: Task<Void, Never>]()
   private var advanced = [UUID: Int]()
-  private var sounded: UUID?
+  private var sounded: UUID?, clicked: UUID?
   public func replaceEngine(_ next: any TextEngine) { engine = next }
   public var pending: Sink<Bool> = { _ in }
   public var status: Sink<String> = { _ in }
@@ -73,7 +73,7 @@ import Foundation
     case .level(let id, let value):
       if coordinator.capture?.id == id { level(value) }
       if coordinator.capture?.id == id && preferences.sounds && recorder.ready && value > 0
-        && sounded != id
+        && sounded != id && coordinator.isConfirmed
       {
         sounded = id
         cue()
@@ -129,6 +129,11 @@ import Foundation
     let wasWaiting = coordinator.awaitingLink
     let effects = coordinator.handle(
       event, at: now, field: field)
+    // The click answers the finger. Opening a Bluetooth microphone takes a quarter of a second more.
+    if let id = coordinator.capture?.id, clicked != id, coordinator.isConfirmed {
+      clicked = id
+      play(.press)
+    }
     if wasWaiting && !coordinator.awaitingLink { status("ready") }
     let capture: CapturePhase = switch coordinator.phase {
     case .opening: .opening

@@ -121,6 +121,8 @@ private final class Application: NSApplication {
         workspace.proposal = nil
       case .send: confirmSend()
       case .dismissNotice: workspace.notice = nil
+      case .cancel: gesture(.cancel)
+      case .alwaysPill(let on): try save { $0.alwaysPill = on }
       case .language(let language):
         try save { $0.interfaceLanguage = language }
         console.strings.select(language)

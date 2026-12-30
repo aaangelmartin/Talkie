@@ -1,6 +1,6 @@
 import Foundation
 
-extension API { public static let minorVersion = 6 }
+extension API { public static let minorVersion = 7 }
 public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
   case system
   case english = "en"
@@ -10,7 +10,7 @@ extension Preferences {
   private enum CodingKeys: String, CodingKey {
     case electron, dji, literal, microphone, excluded, autoSend, snippets, styles,
       interfaceLanguage,
-      sounds, openAtLogin, triggerDevice, onboarded
+      sounds, openAtLogin, triggerDevice, onboarded, alwaysPill
   }
   // Preserve v1 defaults when opening an existing installation.
   public init(from decoder: Decoder) throws {
@@ -30,6 +30,7 @@ extension Preferences {
     openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? openAtLogin
     triggerDevice = try c.decodeIfPresent(String.self, forKey: .triggerDevice)
     onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? onboarded
+    alwaysPill = try c.decodeIfPresent(Bool.self, forKey: .alwaysPill) ?? alwaysPill
   }
 }
 public struct Device: Identifiable, Sendable, Equatable {

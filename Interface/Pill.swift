@@ -27,6 +27,10 @@ extension Workspace {
 public struct PillState: Equatable, Sendable {
   enum Tap: Sendable { case talk, send, none }
   var recording = false
+  /// Nothing to say: the small pill that waits between dictations.
+  var resting = false
+  /// There is something to throw away.
+  var cancels = false
   var icon: String?
   /// Localization key.
   var text: String
@@ -39,14 +43,14 @@ public struct PillState: Equatable, Sendable {
     text = ""
     lamp = w.lamp
     if w.capture == .recording {
-      recording = true
+      (recording, cancels) = (true, true)
       text = "pill.listening"
     } else if w.capture == .opening {
       text = "pill.preparing"
       tap = .none
     } else if w.isBusy, w.notice != .disconnected {
       text = w.devices.model == .preparing ? "pill.preparing" : "pill.transcribing"
-      tap = .none
+      (tap, cancels) = (.none, true)
     } else if let notice = w.notice {
       text = "pill." + notice.rawValue
       switch notice {
@@ -63,6 +67,8 @@ public struct PillState: Equatable, Sendable {
       case .disconnected: (icon, lamp) = ("exclamationmark.triangle", .off)
       case .microphone, .untranscribed, .model: icon = "exclamationmark.triangle"
       }
+    } else if w.preferences.alwaysPill {
+      (resting, text) = (true, "ready")
     } else {
       return nil
     }
@@ -143,19 +149,29 @@ struct PillView: View {
     PillShell(recording: state.recording, lamp: state.lamp) {
       HStack(spacing: 5) {
         HStack(spacing: 12) {
-          if state.recording { Meter(levels: workspace.levels) }
+          if state.recording || state.resting { Meter(levels: workspace.levels) }
           if let icon = state.icon { Icon(icon).soft() }
-          Text(strings.text(state.text)).type(.glassText).fixedSize()
+          if !state.resting { Text(strings.text(state.text)).type(.glassText).fixedSize() }
           if state.recording { Elapsed(since: workspace.started) }
         }
         .id(state.text)
         .transition(.opacity.animation(comfort.still ? nil : .easeOut(duration: Time.swap)))
-        .padding(.horizontal, 14).frame(minHeight: 36)
+        .padding(.leading, 14).padding(.trailing, state.cancels ? 32 : 14).frame(minHeight: 36)
         .skin(.glass, Corner(Radius.inset))
         .contentShape(Rectangle())
         .onTapGesture { if state.icon != nil { answer() } }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .combine).accessibilityLabel(strings.text(state.text))
         .accessibilityAddTraits(.updatesFrequently)
+        .overlay(alignment: .trailing) {
+          if state.cancels {
+            Button { workspace.perform(.cancel) } label: {
+              Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).soft()
+                .frame(width: 26, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).padding(.trailing, 4)
+            .help(strings.text("cancel") + " (esc)").accessibilityLabel(strings.text("cancel"))
+          }
+        }
         TalkKey(
           label: strings.text(state.recording ? "stop" : state.tap == .send ? "send" : "talk"),
           active: state.tap != .none

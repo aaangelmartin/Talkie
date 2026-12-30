@@ -106,7 +106,7 @@ import SwiftUI
 
   _ = NSApplication.shared
   // Walking through the guide never opens the microphone: only a press does.
-  for step in 1...5 {
+  for step in 1...6 {
     let guide = Workspace()
     guide.devices.grants = [.microphone: .allowed, .accessibility: .allowed]
     guide.devices.model = .ready
@@ -116,7 +116,7 @@ import SwiftUI
     host.layoutIfNeeded()
     host.displayIfNeeded()
     RunLoop.main.run(until: Date() + 0.05)
-    precondition(asked.contains("practice(\(step == 4))"), "Step \(step) did not appear: \(asked)")
+    precondition(asked.contains("practice(\(step == 4 || step == 5))"), "Step \(step) did not appear: \(asked)")
     precondition(!asked.contains("test(true)") && !asked.contains("talk"), "Step \(step) opened the microphone")
     host.close()
   }
@@ -193,6 +193,28 @@ import SwiftUI
   send(.toggle, at: 2000)
   send(.cancel, at: 2100)
   precondition(w.notice == .cancelled)
+
+  // The click waits until the key cannot be another shortcut, and answers before the microphone.
+  var heard = [Tone]()
+  session.sound = { heard.append($0); feedback.tone($0) }
+  send(.press, at: 2200)
+  precondition(!heard.contains(.press))
+  send(.release, at: 2300)
+  precondition(heard.first == .press)
+  w.practising = true
+  send(.cancel, at: 2600)
+  w.practising = false
+  precondition(w.tried == [.cancel] && w.capture == .idle)
+  heard = []
+  send(.press, at: 2700)
+  send(.chord, at: 2720)
+  precondition(!heard.contains(.press))
+  w.notice = nil
+  w.preferences.alwaysPill = true
+  precondition(PillState(w)?.resting == true && PillState(w)?.cancels == false)
+  w.preferences.alwaysPill = false
+  precondition(PillState(w) == nil)
+  session.sound = { feedback.tone($0) }
 
   await voice.say("  ")
   send(.toggle, at: 3000)

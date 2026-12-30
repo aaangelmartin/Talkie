@@ -91,6 +91,7 @@ import SwiftUI
         pills.append((name, w))
       }
       pill("holding") { recording($0, seconds: 7) }
+      pill("resting") { $0.preferences.alwaysPill = true }
       pill("dji") { recording($0, seconds: 12); $0.devices.link = .connected(epoch: 1) }
       pill("preparing") { $0.queued = 1; $0.delivery = .transcribing; $0.devices.model = .preparing }
       pill("transcribing") { $0.queued = 1; $0.delivery = .transcribing }
@@ -173,7 +174,7 @@ import SwiftUI
         }
         try save("settings-" + section.rawValue, window(
           SettingsView(workspace: full, strings: strings, routes: Routes(), place: place, now: now)
-            .frame(width: 700, height: section == .apps ? 620 : 413)))
+            .frame(width: 700, height: section == .apps ? 620 : 476)))
         full.devices.link = .connected(epoch: 1)
         full.preferences.dji = true
       }
@@ -198,7 +199,7 @@ import SwiftUI
       }.frame(width: 550).background { Skin(finish: .plate, shape: Corner(Radius.glass)) })
 
       // Guide.
-      for step in 1...5 {
+      for step in 1...6 {
         let w = workspace(spanish)
         if step == 2 {
           w.devices.grants[.accessibility] = .unasked
@@ -209,7 +210,11 @@ import SwiftUI
           w.preferences.dji = true
           w.devices.link = .busy
         }
-        if step == 4 {
+        if step == 5 {
+          w.tried = [.talk]
+          w.devices.link = .connected(epoch: 1)
+        }
+        if step == 4 || step == 5 {
           recording(w, seconds: 3)
           w.held = true
         }
@@ -303,7 +308,7 @@ private extension Finish {
   precondition(talks == 1, "The talk key ignored a click")
   let windows = Windows(Localization())
   var done = false
-  windows.show(.guide, title: "Talkie", size: NSSize(width: 520, height: 577), GuideView(w, Localization(), step: 5) { done = true })
+  windows.show(.guide, title: "Talkie", size: NSSize(width: 520, height: 577), GuideView(w, Localization(), step: 6) { done = true })
   try await Task.sleep(for: .milliseconds(500))
   let guide = NSApp.windows.first { $0.title == "Talkie" && $0.isVisible && $0.styleMask.contains(.titled) }!
   NSApp.deactivate()

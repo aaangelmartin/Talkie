@@ -86,14 +86,15 @@ final class Hosting<Content: View>: NSHostingView<Content> {
       for window in [shadow, panel] { window.alphaValue = 1 }
       return
     }
+    // Seen at once: only the last few points of the way are animated.
     for (window, frame) in zip([shadow, panel], frames) {
+      window.alphaValue = 1
       window.setFrameOrigin(NSPoint(x: frame.minX, y: frame.minY - sliding))
     }
     NSAnimationContext.runAnimationGroup { context in
-      context.duration = Time.show
+      context.duration = Time.swap
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       for (window, frame) in zip([shadow, panel], frames) {
-        window.animator().alphaValue = 1
         window.animator().setFrame(frame, display: true)
       }
     }
@@ -179,6 +180,8 @@ final class Hosting<Content: View>: NSHostingView<Content> {
       floating = nil
       return
     }
+    // A resting pill may have been left on another screen, or something may cover it now.
+    if model.state?.resting == true, state?.resting != true { spot = nil }
     model.state = state
     model.proposal = proposal
     let isNew = floating == nil

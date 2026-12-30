@@ -118,7 +118,7 @@ struct AboutView: View {
     _icon = State(initialValue: NSImage(contentsOf: Brand.resources.appendingPathComponent("Talkie.icns")))
   }
   var body: some View {
-    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
     Shell {
       EmptyView()
     } title: {

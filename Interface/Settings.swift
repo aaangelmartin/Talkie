@@ -3,7 +3,7 @@ import Contracts
 import SwiftUI
 
 public enum Section: String, CaseIterable, Sendable {
-  case talk, vocabulary, text, apps, dji, privacy
+  case talk, vocabulary, text, apps, dji, privacy, about
 }
 
 /// Scrolls only when the content is taller than the window.
@@ -47,6 +47,7 @@ struct SettingsView: View {
           case .apps: AppsSection(workspace: workspace, strings: strings)
           case .dji: DJISection(workspace: workspace, strings: strings)
           case .privacy: PrivacySection(workspace: workspace, strings: strings, routes: routes)
+          case .about: AboutSection(strings: strings, routes: routes)
           }
         }
         .id(place.section)
@@ -122,6 +123,9 @@ struct TalkSection: View {
       }
       Row(strings.text("sounds")) {
         Switch(label: strings.text("sounds"), on: workspace.preferences.sounds) { workspace.perform(.sounds($0)) }
+      }
+      Row(strings.text("alwaysPill"), detail: strings.text("alwaysPill.detail")) {
+        Switch(label: strings.text("alwaysPill"), on: workspace.preferences.alwaysPill) { workspace.perform(.alwaysPill($0)) }
       }
       Row(strings.text("login"), detail: workspace.loginApproval ? strings.text("approval") : nil) {
         Switch(label: strings.text("login"), on: workspace.preferences.openAtLogin) { workspace.perform(.login($0)) }
@@ -390,10 +394,41 @@ struct PrivacySection: View {
         Button(strings.text("history.open")) { routes.history() }.buttonStyle(.rubber)
       }
       ClearRow(workspace: workspace, strings: strings)
-      Row(strings.text("about"), detail: strings.text("about.detail")) {
+    }
+  }
+}
+/// Who makes Talkie and where it lives.
+struct AboutSection: View {
+  let strings: Localization
+  let routes: Routes
+  @State private var icon = NSImage(contentsOf: Brand.resources.appendingPathComponent("Talkie.icns"))
+  var body: some View {
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
+    HStack(spacing: 16) {
+      if let icon { Image(nsImage: icon).resizable().frame(width: 84, height: 84).accessibilityHidden(true) }
+      VStack(alignment: .leading, spacing: 4) {
+        Text(verbatim: "Talkie").type(.wordmark)
+        Text(strings.text("guide.title.1") + " · " + strings.text("version", version)).type(.body).soft()
+      }
+    }
+    .padding(.horizontal, 6)
+    Listing(radius: Radius.inset) {
+      Row(strings.text("about.author"), detail: Links.website.host() ?? "", strong: true) { link("about.website", Links.website) }
+      Row(strings.text("about.source"), detail: strings.text("about.source.detail"), strong: true) { link("about.github", Links.repository) }
+      Row(strings.text("about.issue"), detail: strings.text("about.issue.detail"), strong: true) { link("about.report", Links.issues) }
+      Row(strings.text("about.credits"), detail: strings.text("about.object"), strong: true) {
         Button(strings.text("about.open")) { routes.about() }.buttonStyle(.rubber)
       }
     }
+  }
+  private func link(_ key: String, _ url: URL) -> some View {
+    Button {
+      NSWorkspace.shared.open(url)
+    } label: {
+      Text(strings.text(key))
+      Icon("arrow.up.right")
+    }
+    .buttonStyle(.rubber).accessibilityAddTraits(.isLink)
   }
 }
 /// Clearing asks once more in the same place.

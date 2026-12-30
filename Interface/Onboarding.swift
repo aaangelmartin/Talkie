@@ -15,7 +15,7 @@ enum Walkie {
   }
 }
 
-/// Five steps to the first dictation: what it is, permissions, the microphone, try it, done.
+/// Six steps to the first dictation: what it is, permissions, the microphone, try it, the keys, done.
 struct GuideView: View {
   let workspace: Workspace
   let strings: Localization
@@ -36,7 +36,7 @@ struct GuideView: View {
     } title: {
       Text(verbatim: "Talkie").tracking(0.1)
     } trailing: {
-      Text(verbatim: "\(step) / 5").type(Style.caption.sized(11, line: 14, weight: 600)).soft()
+      Text(verbatim: "\(step) / 6").type(Style.caption.sized(11, line: 14, weight: 600)).soft()
         .accessibilityLabel(strings.text("guide.step", String(step)))
     } content: {
       VStack(alignment: .leading, spacing: 18) {
@@ -52,6 +52,7 @@ struct GuideView: View {
         case 2: permissions
         case 3: hearing
         case 4: practice
+        case 5: lessons
         default: shortcut
         }
         Spacer(minLength: 0)
@@ -61,8 +62,8 @@ struct GuideView: View {
     }
     .frame(width: 520)
     .onChange(of: step, initial: true) {
-      workspace.perform(.practice(step == 4))
-      heard = false
+      workspace.perform(.practice(step == 4 || step == 5))
+      (heard, workspace.tried) = (false, [])
       // Leaving the step closes the microphone. Only the button opens it.
       if workspace.testing { workspace.perform(.test(false)) }
     }
@@ -113,7 +114,7 @@ struct GuideView: View {
   @ViewBuilder private var practice: some View {
     HStack(spacing: 16) {
       KeyCap(text: strings.text("key.name"), down: workspace.held, large: true)
-      if let state = PillState(workspace) {
+      if let state = PillState(workspace), !state.resting {
         PillView(state: state, workspace: workspace, strings: strings)
           .skin(Finish.pillBody.halo, Corner(Radius.pill), floats: true)
       }
@@ -177,6 +178,44 @@ struct GuideView: View {
       accessory
     }
   }
+  /// Every key does its real job here, and each row gets its tick when the user makes the move.
+  @ViewBuilder private var lessons: some View {
+    Listing(radius: Radius.inset) {
+      ForEach(Lesson.allCases, id: \.self) { lesson in
+        Row(
+          title: Text(strings.text("lesson." + lesson.rawValue)),
+          detail: strings.text("lesson." + lesson.rawValue + ".detail"), strong: true,
+          lead: {
+            Icon(workspace.tried.contains(lesson) ? "checkmark.circle.fill" : "circle")
+              .foregroundStyle((workspace.tried.contains(lesson) ? Tint.ready : .inkSoft).color).offset(y: -2)
+          }
+        ) {
+          HStack(spacing: 8) {
+            if linked, lesson != .cancel { MicKey(orange: lesson == .talk) }
+            switch lesson {
+            case .talk: KeyCap(text: strings.text("key.name"), down: workspace.held)
+            case .send:
+              KeyCap(text: strings.text("key.name"), down: workspace.held)
+              KeyCap(text: "↩", down: false)
+            case .cancel: KeyCap(text: "esc", down: false)
+            }
+          }
+        }
+        .accessibilityValue(workspace.tried.contains(lesson) ? strings.text("lesson.done") : "")
+      }
+    }
+    Group {
+      if let state = PillState(workspace), !state.resting {
+        PillView(state: state, workspace: workspace, strings: strings)
+          .skin(Finish.pillBody.halo, Corner(Radius.pill), floats: true)
+      } else {
+        Color.clear
+      }
+    }
+    .frame(height: 66).frame(maxWidth: .infinity)
+    // Asking to press again belongs to real apps. Here the move is already learnt.
+    .onChange(of: workspace.notice) { if workspace.notice == .confirm { workspace.perform(.dismissNotice) } }
+  }
   private var shortcut: some View {
     Listing(radius: Radius.inset) {
       Row(strings.text("key"), detail: strings.text("key.detail")) {
@@ -209,7 +248,9 @@ struct GuideView: View {
       switch step {
       case 4 where workspace.practice == nil:
         Button(strings.text("skip")) { step = 5 }.buttonStyle(.quiet)
-      case 5: Button(strings.text("guide.done"), action: finish).buttonStyle(.main).keyboardShortcut(.defaultAction)
+      case 5 where workspace.tried.count < Lesson.allCases.count:
+        Button(strings.text("skip")) { step = 6 }.buttonStyle(.quiet)
+      case 6: Button(strings.text("guide.done"), action: finish).buttonStyle(.main).keyboardShortcut(.defaultAction)
       default: Button(strings.text("continue")) { step += 1 }.buttonStyle(.main).keyboardShortcut(.defaultAction)
       }
     }

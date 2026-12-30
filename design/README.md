@@ -88,7 +88,7 @@ Every window is built from the parts of the walkie, in this order from the outsi
 - `dur-press` when pressing, `dur-swap` between states, `dur-show` coming and going.
 - The meter draws at most 12 times a second and stops when nobody sees it.
 - With Reduce Motion, the pill appears in place and the bars change without animation.
-- Five short sounds, all optional. They are key contacts and radio static, like the walkie. No notes.
+- Six short sounds, all optional. They are key contacts and radio static, like the walkie. No notes.
 
 ## Icons
 

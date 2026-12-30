@@ -3,7 +3,8 @@ import Observation
 
 /// The five cues are the walkie itself: contacts closing and radio static. No notes.
 public enum Tone: CaseIterable, Sendable {
-  case start, done, sent, cancel, error
+  /// `press` answers the key at once. `start` comes when the microphone really hears.
+  case press, start, done, sent, cancel, error
   enum Part {
     /// A key or relay: a short dull knock and the contact on top. Pitch 1 is the talk key.
     case click(at: Double, pitch: Double, gain: Double)
@@ -12,9 +13,9 @@ public enum Tone: CaseIterable, Sendable {
   }
   var parts: [Part] {
     switch self {
+    case .press: [.click(at: 0, pitch: 1, gain: 1), .click(at: 0.019, pitch: 1.7, gain: 0.55)]
     case .start:
-      [.click(at: 0, pitch: 1, gain: 1), .click(at: 0.019, pitch: 1.7, gain: 0.55),
-        .hiss(at: 0.032, length: 0.045, from: 1500, to: 1500, gain: 0.3)]
+      [.hiss(at: 0, length: 0.05, from: 1500, to: 1500, gain: 0.5), .click(at: 0.05, pitch: 1.7, gain: 0.6)]
     case .done:
       [.hiss(at: 0, length: 0.07, from: 1500, to: 1100, gain: 0.45),
         .click(at: 0.066, pitch: 1.25, gain: 0.8)]
@@ -88,6 +89,9 @@ public enum Action: Sendable {
   /// Answer "Tap again to send" from the pill.
   case send
   case dismissNotice
+  /// Throw away what is being dictated or transcribed.
+  case cancel
+  case alwaysPill(Bool)
   case microphone(String?), dji(Bool), literal(Bool), test(Bool), practice(Bool), onboarded
   case allow(Permission)
   case add(Term), forget(String)
@@ -98,6 +102,8 @@ public enum Action: Sendable {
   case copyEntry(UUID), revert(UUID, edit: Int), clearHistory
   case recover(UUID), discardRecovered(UUID)
 }
+/// What the guide teaches, one key at a time.
+public enum Lesson: String, CaseIterable, Sendable { case talk, send, cancel }
 /// Something that just happened and the pill has to say.
 public enum Notice: String, CaseIterable, Sendable {
   case pasted, sent, confirm, saved, cancelled, silence, disconnected
@@ -141,6 +147,8 @@ public enum Notice: String, CaseIterable, Sendable {
   /// The first-run guide is waiting for a dictation, which stays inside the guide.
   public var practising = false
   public var practice: String?
+  /// The moves the user has already made in the guide.
+  public var tried = Set<Lesson>()
   public var recovering: UUID?
   public var terms = [Term]()
   /// When each learned word was last corrected, if that dictation is still in history.

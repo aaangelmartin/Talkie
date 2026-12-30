@@ -41,6 +41,8 @@ public struct Coordinator: Sendable {
   private var started = 0, down: Int?, epoch: UInt64?, lastLink: Int?
   private var provisional = false
   public private(set) var awaitingLink = false
+  /// False while the key is still down and may turn out to be another shortcut.
+  public var isConfirmed: Bool { capture != nil && !(provisional && down != nil) }
   private let preferences: Preferences
   public init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
