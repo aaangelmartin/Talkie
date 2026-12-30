@@ -186,7 +186,8 @@ final class Hosting<Content: View>: NSHostingView<Content> {
       let view = Hosting(rootView: Root(shown: model, workspace: workspace, strings: strings) { [weak self] in
         self?.answer()
       } resized: { [weak self] in
-        self?.place()
+        // Moving the window while SwiftUI draws it is not allowed: wait for this pass to end.
+        DispatchQueue.main.async { self?.place() }
       })
       view.sizingOptions = [.intrinsicContentSize]
       floating = Floating(view, finish: .pillBody, radius: Radius.pill, level: .statusBar)
