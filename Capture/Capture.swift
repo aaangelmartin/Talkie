@@ -1,111 +1,129 @@
+import AppKit
 import AVFoundation
 import Contracts
-import Synchronization
 
-private final class Writer: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, Sendable {
-  struct State { var samples = 0, failed = false, closed = false }
-  let state = Mutex(State())
-  let id: UUID, file: URL, handle: FileHandle, emit: Sink<RecordingEvent>
-  init(_ id: UUID, _ file: URL, _ emit: @escaping Sink<RecordingEvent>) throws {
-    self.id = id
-    self.file = file
-    self.emit = emit
-    try Data().write(to: file, options: .withoutOverwriting)
-    handle = try FileHandle(forWritingTo: file)
+// The timer and the final synchronous drain run on the same queue.
+private final class Drain: @unchecked Sendable {
+  let queue = DispatchQueue(label: "Talkie.PCM", qos: .userInitiated)
+  let writer: PCMWriter, ring: InputRing
+  let timer: DispatchSourceTimer
+  private var failed = false
+  private var lastInput = DispatchTime.now().uptimeNanoseconds
+  init(_ writer: PCMWriter, _ ring: InputRing) {
+    self.writer = writer
+    self.ring = ring
+    timer = DispatchSource.makeTimerSource(queue: queue)
   }
-  func captureOutput(
-    _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
-    from connection: AVCaptureConnection
-  ) {
-    state.withLock { state in
-      guard !state.closed && !state.failed else { return }
-      do {
-        guard let block = sampleBuffer.dataBuffer else { throw CocoaError(.fileReadCorruptFile) }
-        let length = CMBlockBufferGetDataLength(block)
-        guard length > 0, length == sampleBuffer.numSamples * 4 else {
-          throw CocoaError(.fileReadCorruptFile)
-        }
-        var data = Data(count: length)
-        let result = data.withUnsafeMutableBytes {
-          CMBlockBufferCopyDataBytes(
-            block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
-        }
-        guard result == noErr else { throw CocoaError(.fileReadCorruptFile) }
-        try handle.write(contentsOf: data)
-        state.samples += length / 4
-        let peak = data.withUnsafeBytes {
-          $0.bindMemory(to: Float.self).reduce(Float.zero) { max($0, abs($1)) }
-        }
-        let audio = Audio(id, file, state.samples)
-        Task { @MainActor [emit, id] in
-          emit(.level(id, peak))
-          emit(.committed(audio))
-        }
-      } catch {
-        state.failed = true
-        Task { @MainActor [emit, id] in emit(.interrupted(id)) }
-      }
+  private func consume() throws {
+    try ring.drain { data, frames in
+      try writer.append(data, frames: frames)
+      lastInput = DispatchTime.now().uptimeNanoseconds
     }
   }
-  func finish() -> Audio {
-    state.withLock { state in
-      state.closed = true
-      do { try handle.close() } catch { state.failed = true }
-      return Audio(id, file, state.samples, incomplete: state.failed)
+  func start(_ emit: @escaping Sink<RecordingEvent>) {
+    timer.schedule(deadline: .now(), repeating: .milliseconds(10), leeway: .milliseconds(1))
+    timer.setEventHandler { [weak self] in
+      guard let self, !failed else { return }
+      do {
+        try consume()
+        let now = DispatchTime.now().uptimeNanoseconds
+        if let level = writer.level(at: now) {
+          DispatchQueue.main.async { emit(.level(self.writer.id, level)) }
+        }
+        if let audio = try writer.commit(at: now) {
+          DispatchQueue.main.async { emit(.committed(audio)) }
+        }
+        if ring.failed.load(ordering: .acquiring) || now - lastInput > 3_000_000_000 {
+          failed = true
+        }
+      } catch { failed = true }
+      if failed { DispatchQueue.main.async { emit(.interrupted(self.writer.id)) } }
+    }
+    timer.resume()
+  }
+  func finish(interrupted: Bool) -> Audio {
+    timer.cancel()
+    return queue.sync {
+      if !failed {
+        do { try consume() } catch { failed = true }
+      }
+      return writer.finish(incomplete: interrupted || failed || ring.failed.load(ordering: .acquiring))
     }
   }
 }
 
 @MainActor public final class DefaultRecorder: Recorder {
   private let directory: URL
-  private var session: AVCaptureSession?
-  private var writer: Writer?
-  private var observers = [NSObjectProtocol]()
-  private let queue = DispatchQueue(label: "Talkie.PCM")
-  public init(directory: URL) { self.directory = directory }
+  private var input: HALInput?
+  private var drain: Drain?
+  private var listeners = [Listener]()
+  private var sleep: NSObjectProtocol?
+  private var partial: Audio?
+  public var microphoneUID: String?
+  public private(set) var ready = false
+
+  public init(directory: URL, microphoneUID: String? = nil) {
+    self.directory = directory
+    self.microphoneUID = microphoneUID
+  }
+  isolated deinit { _ = finish() }
+
   public func start(_ id: UUID, emit: @escaping Sink<RecordingEvent>) throws {
-    guard session == nil, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
-      let device = AVCaptureDevice.default(for: .audio)
+    guard input == nil, partial == nil,
+          AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     else { throw CocoaError(.fileReadNoPermission) }
-    let input = try AVCaptureDeviceInput(device: device)
-    let session = AVCaptureSession()
-    let output = AVCaptureAudioDataOutput()
-    guard session.canAddInput(input) else { throw CocoaError(.fileReadUnknown) }
-    session.addInput(input)
-    guard session.canAddOutput(output) else { throw CocoaError(.fileReadUnknown) }
-    session.addOutput(output)
-    output.audioSettings = [
-      AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: API.sampleRate,
-      AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-      AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-    ]
-    let writer = try Writer(id, directory.appendingPathComponent(id.uuidString + ".pcm"), emit)
-    output.setSampleBufferDelegate(writer, queue: queue)
-    self.writer = writer
-    self.session = session
-    for (name, object) in [
-      (AVCaptureDevice.wasDisconnectedNotification, device as NSObject),
-      (AVCaptureSession.runtimeErrorNotification, session as NSObject),
-    ] {
-      observers.append(
-        NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { _ in
-          Task { @MainActor in emit(.interrupted(id)) }
-        })
+    let device = try Microphone.resolve(microphoneUID)
+    let source = try HALInput(device)
+    let writer = try PCMWriter(id, file: directory.appendingPathComponent(id.uuidString + ".pcm"),
+      rate: source.rate, channels: source.ring.channels, now: DispatchTime.now().uptimeNanoseconds)
+    let pump = Drain(writer, source.ring)
+    input = source
+    drain = pump
+    let interrupt: @MainActor @Sendable () -> Void = { [weak self, weak pump] in
+      guard let self, let pump, self.drain === pump else { return }
+      self.partial = self.close(interrupted: true)
+      emit(.interrupted(id))
     }
-    session.startRunning()
-    if !session.isRunning {
+    pump.start { [weak self, weak pump] event in
+      guard let self, let pump, self.drain === pump else { return }
+      if case .interrupted = event { interrupt(); return }
+      if case .level(_, let value) = event, value > 0 { self.ready = true }
+      emit(event)
+    }
+    do {
+      var properties = [
+        (device, address(kAudioDevicePropertyDeviceIsAlive)),
+        (device, address(kAudioDevicePropertyNominalSampleRate)),
+        (device, address(kAudioDevicePropertyStreamConfiguration, input: true)),
+        (device, address(kAudioDevicePropertyStreamFormat, input: true)),
+      ]
+      if microphoneUID == nil {
+        properties.append((systemID, address(kAudioHardwarePropertyDefaultInputDevice)))
+      }
+      listeners = try properties.map { device, key in
+        try Listener(device, key) { _, _ in MainActor.assumeIsolated { interrupt() } }
+      }
+      sleep = NSWorkspace.shared.notificationCenter.addObserver(
+        forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+      ) { _ in MainActor.assumeIsolated { interrupt() } }
+      try check(AudioOutputUnitStart(source.unit))
+    } catch {
       discard()
-      throw CocoaError(.fileReadUnknown)
+      throw error
     }
   }
+  private func close(interrupted: Bool) -> Audio? {
+    listeners.removeAll()
+    if let sleep { NSWorkspace.shared.notificationCenter.removeObserver(sleep) }
+    sleep = nil
+    ready = false
+    input = nil
+    defer { drain = nil }
+    return drain?.finish(interrupted: interrupted)
+  }
   public func finish() -> Audio? {
-    observers.forEach(NotificationCenter.default.removeObserver)
-    observers = []
-    session?.stopRunning()
-    session = nil
-    queue.sync {}
-    defer { writer = nil }
-    return writer?.finish()
+    defer { partial = nil }
+    return partial ?? close(interrupted: false)
   }
   public func discard() {
     if let file = finish()?.file { try? FileManager.default.removeItem(at: file) }
