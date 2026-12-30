@@ -12,7 +12,7 @@ struct Cleanup {
     dropRepetitions(&draft)
     resolveCorrections(&draft)
     format(&draft)
-    if style != .terminal { makeList(&draft) }  // A line break may run a command there.
+    if style != .terminal { Layout().apply(to: &draft) }  // A line break may run a command there.
     tidyPunctuation(&draft)
     if style == .casual || style == .terminal { dropFinalPeriod(&draft) }
     // Never leave a dictation empty: "Eh." was all there was.
@@ -264,70 +264,6 @@ struct Cleanup {
         draft.replace(t[i].range, with: String(day), .format)
       }
     }
-  }
-
-  // MARK: Lists
-
-  private static let ordinals = [
-    ["primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "septimo", "octavo"],
-    ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"],
-  ]
-  private static let articles: Set<String> = [
-    "el", "la", "lo", "un", "al", "del", "mi", "su", "the", "a", "my", "at",
-  ]
-
-  private func makeList(_ draft: inout Draft) {
-    let t = draft.tokens()
-    for names in Self.ordinals {
-      guard
-        let first = t.indices.first(where: { opensItem($0, t, draft) && t[$0].fold == names[0] })
-      else { continue }
-      var marks = [first]
-      for name in names.dropFirst() {
-        guard
-          let next = t.indices.first(where: {
-            $0 > marks.last! + 1 && t[$0].fold == name && opensItem($0, t, draft)
-          })
-        else { break }
-        marks.append(next)
-      }
-      let isAnnounced = first > 0 && draft.gap(t[first - 1], t[first]).contains(":")
-      guard marks.count >= (isAnnounced ? 2 : 3) else { continue }
-      let last = t.lastIndex { $0.sentence == t[marks.last!].sentence }!
-      var items = [String]()
-      for (n, mark) in marks.enumerated() {
-        var end = n + 1 < marks.count ? marks[n + 1] - 1 : last
-        if n + 1 < marks.count, ["y", "and", "e"].contains(t[end].lower) { end -= 1 }
-        guard end > mark, end - mark <= 25, t[mark + 1].sentence == t[end].sentence,
-          t[mark].sentence == t[mark + 1].sentence,
-          !["de", "of", "que"].contains(t[mark + 1].lower)
-        else { return }
-        let body = String(draft.chars[t[mark + 1].range.lowerBound..<t[end].range.upperBound])
-        items.append("\(n + 1). " + body.prefix(1).uppercased() + body.dropFirst())
-      }
-      var low = t[first].range.lowerBound
-      var high = t[last].range.upperBound
-      let tail = last + 1 < t.count ? draft.gap(t[last], t[last + 1]) : String(draft.chars[high...])
-      // Questions and quotes would lose their closing mark.
-      guard tail.allSatisfy({ $0 == "." || $0 == " " }) else { return }
-      high += tail.count
-      if first > 0, draft.gap(t[first - 1], t[first]).last != " " { return }
-      if first > 0 {
-        low = t[first - 1].range.upperBound + draft.gap(t[first - 1], t[first]).count - 1
-      }
-      draft.replace(
-        low..<high,
-        with: (first > 0 ? "\n" : "") + items.joined(separator: "\n")
-          + (last + 1 < t.count ? "\n" : ""), .list)
-      return
-    }
-  }
-  private func opensItem(_ i: Int, _ t: [Token], _ draft: Draft) -> Bool {
-    if t[i].shielded { return false }
-    guard i > 0, !t[i].startsSentence else { return true }
-    if Self.articles.contains(t[i - 1].lower) { return false }
-    return draft.gap(t[i - 1], t[i]).contains { ",:;".contains($0) }
-      || ["y", "and", "e"].contains(t[i - 1].lower)
   }
 
   // MARK: Code names

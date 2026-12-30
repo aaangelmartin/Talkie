@@ -28,6 +28,7 @@ enum LanguageTests {
     fusion()
     corrector()
     cleanup()
+    formatting()
     tools()
     commands()
     selection()

@@ -37,6 +37,8 @@ struct Token {
   let startsSentence: Bool
   /// Paths, commands, quotes, URLs, code and figures: rules must leave them alone.
   var shielded: Bool
+  /// Shielded only by its inner capitals or figures: "ChatGpt", "T3".
+  var isPlainName = false
   /// The command line tool named just before, when this is where its action goes.
   var tool: String?
   var isLocked: Bool {
@@ -50,6 +52,9 @@ struct Draft {
   private(set) var chars: [Character]
   private(set) var edits = [Edit]()
   let lexicon: Lexicon
+  /// The tokens of the current text, kept until the next change.
+  private final class Memo { var tokens: [Token]? }
+  private var memo = Memo()
   init(_ text: String, lexicon: Lexicon) {
     chars = Array(text)
     self.lexicon = lexicon
@@ -60,6 +65,7 @@ struct Draft {
   mutating func replace(_ range: Range<Int>, with new: String, _ kind: Edit.Kind) {
     let fresh = Array(new)
     guard Array(chars[range]) != fresh else { return }
+    memo = Memo()
     let touched = edits.indices.filter {
       let e = edits[$0].range
       guard e.lowerBound <= range.upperBound, range.lowerBound <= e.upperBound else { return false }
@@ -94,6 +100,12 @@ struct Draft {
   private static let code = Set<Character>("/\\_@=<>{}$~`#|*&+%")
 
   func tokens() -> [Token] {
+    if let known = memo.tokens { return known }
+    let fresh = split()
+    memo.tokens = fresh
+    return fresh
+  }
+  private func split() -> [Token] {
     var out = [Token]()
     var i = 0
     var sentence = 0
@@ -127,6 +139,7 @@ struct Draft {
         let core = chars[low..<high]
         let text = String(core)
         var shield = quoted || core.first == "-"
+        let isPlain = !shield && core.allSatisfy { $0.isLetter || $0.isNumber }
         var previous: Character?
         for c in core {
           if Self.code.contains(c) || c.isNumber || c == "." || c == ":"
@@ -139,7 +152,8 @@ struct Draft {
         out.append(
           Token(
             range: low..<high, text: text, lower: text.lowercased(), fold: Language.fold(text),
-            sentence: sentence, startsSentence: starts, shielded: shield))
+            sentence: sentence, startsSentence: starts, shielded: shield,
+            isPlainName: isPlain))
         starts = false
       }
       if !starts, chars[high..<end].contains(where: { ".?!…".contains($0) }) {
@@ -179,7 +193,10 @@ struct Draft {
           || !(Words.spanishCommon.contains(t[j].lower) || lexicon.isSpanish(t[j].lower))
       { j += 1 }
       if j > i + 1 {
-        for k in i..<j { t[k].shielded = true }
+        for k in i..<j {
+          t[k].shielded = true
+          t[k].isPlainName = false
+        }
         sentences.insert(t[i].sentence)
       }
       i = j
@@ -190,6 +207,7 @@ struct Draft {
         .contains(t[k - 1].lower), isAdjacent(t[k - 1], t[k])
       {
         t[k].shielded = true
+        t[k].isPlainName = false
       }
     }
   }
