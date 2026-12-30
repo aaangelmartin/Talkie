@@ -42,3 +42,24 @@ Audio is 16 kHz mono little-endian Float32 PCM. Read only the committed prefix. 
 Run `scripts/test language-contract` to check correction replay and `scripts/check terms` for the independent 95% held-out release gate. Never tune on held-out examples. With missing macOS word lists, the menu warns and offers a retry. CI reports skipped language rules in the job summary. Test that branch with `CI=true TALKIE_NO_WORDS=1 scripts/test`.
 
 Schema 2 keeps every correction in insertion order. Schema 1 only retained surviving votes and blocked pairs. Migration imports those votes in row order, then one undo per block with a new UUID because the old database discarded its ID and timestamp. Old entries default to an empty edit list. Restore individual edits with `Revision(text: entry.text, edits: entry.edits).reverting(index)`.
+
+## Interface API v1.5
+
+The host owns one `@MainActor @Observable Contracts.Workspace` through `Menu.workspace`. Read it directly in SwiftUI or use Observation tracking. The host updates it on the main actor. Views send `workspace.perform(action)` and do not write device state.
+
+| Member | Meaning |
+|---|---|
+| `status: String` | Localization key for the current message |
+| `capture: CapturePhase`, `level: Float` | idle, opening, recording or closing and normalized input level. Always display an active capture, even when another job reports an error. |
+| `queued: Int`, `delivery: DeliveryPhase`, `interrupted: Bool` | Pending count, idle/transcribing/pasting, incomplete audio |
+| `devices: InterfaceState` | Microphones, triggers, DJI link, model progress with byte counts, shortcut availability and limited language support |
+| `preferences: Preferences`, `loginApproval: Bool` | Saved settings and pending macOS login approval |
+| `proposal: Proposal?` | Original and proposed text. When copyOnly is true, offer only copy and discard. |
+| `history: [Entry]`, `recovered: [Audio]` | Most recent first and orphaned clips requiring explicit recovery |
+| `perform: Sink<Action>` | talk, accept, discard, copy, download, pause, reloadLists, sounds(Bool), login(Bool), language(InterfaceLanguage) |
+
+Use `Harness.Preview.allCases` and `Preview.proposal.make()` on the main actor for screenshots. Each call creates an independent workspace with a no-op action sink. No app launch, live data or devices are needed.
+
+Run `scripts/test rewrite-bench` separately on an Apple Intelligence Mac. It exercises only the 30 synthetic cases in the source tree. Exact equality is stricter than semantic equivalence. The session never applies a suggestion on generation. A fresh talk or link action accepts it, Esc discards it and a stale selection only offers copying.
+
+`scripts/check privacy` scans app sources for network APIs outside the dedicated downloader and runs range and digest checks against a loopback fixture. The app only starts a transfer on an explicit download action. It uses ephemeral HTTPS GET requests for fixed model paths under FluidInference/parakeet-ultra-coreml on Hugging Face without cookies or stored credentials. Resume uses the existing partial files. A checked staging directory is renamed only after verification. The local test does not contact the publisher or validate CDN behavior.

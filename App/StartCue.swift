@@ -1,9 +1,31 @@
 import AppKit
+import Contracts
 import CoreAudio
 
 // Never change system output or play into a Bluetooth microphone.
 @MainActor enum StartCue {
-  static func play() {
+  private static var current: NSSound?
+  private static func wave(_ tone: Tone) -> Data {
+    let samples = tone.samples()
+    var bytes = Data("RIFF".utf8)
+    func write<T: FixedWidthInteger>(_ number: T) {
+      withUnsafeBytes(of: number.littleEndian) { bytes.append(contentsOf: $0) }
+    }
+    write(UInt32(36 + samples.count * 2))
+    bytes.append(contentsOf: "WAVEfmt ".utf8)
+    write(UInt32(16))
+    write(UInt16(1))
+    write(UInt16(1))
+    write(UInt32(48000))
+    write(UInt32(96000))
+    write(UInt16(2))
+    write(UInt16(16))
+    bytes.append(contentsOf: "data".utf8)
+    write(UInt32(samples.count * 2))
+    samples.withUnsafeBytes { bytes.append(contentsOf: $0) }
+    return bytes
+  }
+  static func play(_ tone: Tone) {
     var key = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain)
@@ -36,9 +58,9 @@ import CoreAudio
         continue
       }
       let identifier = uid.takeRetainedValue() as String
-      guard let sound = NSSound(named: "Tink") else { return }
+      guard let sound = NSSound(data: wave(tone)) else { return }
       sound.playbackDeviceIdentifier = identifier
-      if sound.playbackDeviceIdentifier == identifier { sound.play() }
+      if sound.playbackDeviceIdentifier == identifier { current = sound; sound.play() }
       return
     }
   }

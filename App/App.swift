@@ -7,6 +7,8 @@ import Interface
 import Language
 import Persistence
 import Session
+import ServiceManagement
+import ModelAssets
 import Triggers
 
 @main @MainActor enum App {
@@ -36,7 +38,64 @@ import Triggers
   private let keyboard = RightCommand()
   private let target = FocusedDestination()
   private let menu = Menu()
+  private var workspace: Workspace { menu.workspace }
   private let live = LiveStatus()
+  private var download: Task<Void, Never>?
+  private var stopObserving: (@MainActor @Sendable () -> Void)?
+  private func perform(_ action: Action, model: URL) {
+    do {
+      switch action {
+      case .talk:
+        guard FileManager.default.fileExists(atPath: model.path) else { menu.show("download"); return }
+        session.process(.gesture(.toggle))
+      case .accept:
+        guard workspace.proposal?.copyOnly == false else { return }
+        session.process(.gesture(.toggle))
+      case .discard:
+        if workspace.proposal?.copyOnly == true {
+          workspace.proposal = nil
+          menu.show("ready")
+        } else { session.process(.gesture(.cancel)) }
+      case .copy:
+        guard let offer = workspace.proposal, offer.copyOnly else { return }
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setString(offer.replacement, forType: .string) else {
+          menu.show("error")
+          return
+        }
+        workspace.proposal = nil
+        menu.show("ready")
+      case .language(let language): menu.choose?(language)
+      case .reloadLists: menu.retryLanguage?()
+      case .login(let enabled):
+        let service = SMAppService.mainApp
+        if enabled { try service.register() } else { try service.unregister() }
+        workspace.loginApproval = service.status == .requiresApproval
+        if workspace.loginApproval { menu.show("approval") }
+        preferences.openAtLogin = enabled
+        try store.update(preferences)
+      case .sounds(let enabled):
+        preferences.sounds = enabled
+        try store.update(preferences)
+        session.sounds(enabled)
+      case .pause: download?.cancel()
+      case .download:
+        guard download == nil else { return }
+        download = Task {
+          defer { download = nil }
+          do {
+            try await ModelDownload().install(at: model) { [weak self] in self?.live.model($0) }
+            menu.show("ready")
+          } catch {
+            if Task.isCancelled { live.model(.missing) }
+            else { live.model(.failed); menu.show("downloadError") }
+          }
+        }
+      }
+      workspace.preferences = preferences
+      menu.render()
+    } catch { menu.show("error") }
+  }
   private var session: DictationSession!
   private let remote = DJITrigger()
   private var recorder: DefaultRecorder!
@@ -49,7 +108,10 @@ import Triggers
   // Orphans are available for an explicit retry only. They never enter the delivery queue.
   private func maintain(_ base: URL) {
     let active = session.active
-    do { recovered = try store.maintainAudio(in: base, excluding: active) } catch {
+    do {
+      recovered = try store.maintainAudio(in: base, excluding: active)
+      workspace.recovered = recovered
+    } catch {
       menu.show("error")
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.maintain(base) }
@@ -78,11 +140,20 @@ import Triggers
           next.interfaceLanguage = language
           try self.store.update(next)
           self.preferences = next
+          self.workspace.preferences = next
           self.menu.strings.select(language)
         } catch { self.menu.show("error") }
       }
       recorder = DefaultRecorder(directory: base)
-      speech = SpeechClient(model: base.appendingPathComponent("parakeet-ultra"))
+      let model = base.appendingPathComponent("parakeet-ultra")
+      speech = SpeechClient(model: model)
+      workspace.preferences = preferences
+      workspace.perform = { [weak self] in self?.perform($0, model: model) }
+      stopObserving = live.observe { [weak self] in
+        self?.workspace.devices = $0
+        self?.menu.render()
+      }
+      if FileManager.default.fileExists(atPath: model.path) { live.model(.ready) }
       session = DictationSession(
         preferences, recorder: recorder, speech: speech, target: target, engine: engine,
         store: store)
@@ -105,7 +176,20 @@ import Triggers
         self?.menu.shortcutUnavailable = state == .unavailable
       }
       session.pending = { [weak self] flag in self?.keyboard.pending = flag }
-      session.cue = { StartCue.play() }
+      session.sound = { StartCue.play($0) }
+      session.level = { [weak self] in self?.workspace.level = $0 }
+      session.phases = { [weak self] capture, delivery, interrupted in
+        self?.workspace.capture = capture
+        self?.workspace.delivery = delivery
+        self?.workspace.interrupted = interrupted
+        if capture == .idle { self?.workspace.level = 0 }
+      }
+      session.queued = { [weak self] in self?.workspace.queued = $0 }
+      session.saved = { [weak self] in self?.workspace.history.insert($0, at: 0) }
+      session.proposal = { [weak self] in
+        self?.workspace.proposal = $0
+        self?.menu.render()
+      }
       session.progress = { [weak self] in self?.live.model($0) }
       remote.onConnection = { [weak self] connected in
         self?.menu.connected = connected
@@ -128,6 +212,12 @@ import Triggers
         }
         return
       }
+      let login = SMAppService.mainApp.status
+      workspace.loginApproval = login == .requiresApproval
+      preferences.openAtLogin = login == .enabled || workspace.loginApproval
+      workspace.preferences = preferences
+      workspace.history = try store.history()
+      menu.render()
       maintain(base)
       guard AXIsProcessTrusted() else {
         menu.show("permissions")
@@ -137,13 +227,24 @@ import Triggers
       if preferences.dji {
         try remote.start { [weak self] gesture in
           if case .connected(let epoch) = gesture { self?.live.link(.connected(epoch: epoch)) }
+          if !FileManager.default.fileExists(atPath: model.path) {
+            if case .connected = gesture { self?.session.process(.gesture(gesture)) }
+            else { self?.menu.show("download") }
+            return
+          }
           self?.session.process(.gesture(gesture))
         }
         remote.enabled = true
       }
       try keyboard.start { [weak self] gesture in
         let time = self?.keyboard.eventMS
-        DispatchQueue.main.async { self?.session.process(.gesture(gesture), at: time) }
+        DispatchQueue.main.async {
+          guard FileManager.default.fileExists(atPath: model.path) else {
+            self?.menu.show("download")
+            return
+          }
+          self?.session.process(.gesture(gesture), at: time)
+        }
       }
     } catch { menu.show("error") }
   }
