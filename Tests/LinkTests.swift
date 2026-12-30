@@ -50,5 +50,19 @@ import Session
   link(5400, 2)
   precondition(status == "ready" && editor.text == "\n\nplain\n" && editor.physicalReturns == 3)
   editor.willPaste = nil
+  // A dictation started from the microphone ignores the keyboard, and Esc still reaches the app.
+  var watching = false
+  session.pending = { watching = $0 }
+  session.process(.gesture(.orange(epoch: 2, ms: 9000)), at: 9000)
+  precondition(!watching && [.press, .release, .cancel, .send, .chord].allSatisfy { !session.accepts(keyboard: $0) })
+  session.process(.gesture(.link(epoch: 2, ms: 9500)), at: 9500)
+  precondition(session.accepts(keyboard: .cancel))
+  session.process(.gesture(.toggle), at: 9600)
+  precondition(watching && session.accepts(keyboard: .cancel))
+  // And what the keyboard starts, the microphone does not touch.
+  session.process(.gesture(.orange(epoch: 2, ms: 10200)), at: 10200)
+  session.process(.gesture(.link(epoch: 2, ms: 10300)), at: 10300)
+  precondition(!session.active.isEmpty && watching)
+  session.process(.gesture(.cancel), at: 10400)
   print("PASS physical link freshness, debounce, exclusion, disconnect, delivery and confirmation")
 }

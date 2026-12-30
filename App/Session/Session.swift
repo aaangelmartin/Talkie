@@ -36,6 +36,12 @@ import Foundation
   private var sounded: UUID?, clicked: UUID?
   public func replaceEngine(_ next: any TextEngine) { engine = next }
   public var pending: Sink<Bool> = { _ in }
+  /// What starts a dictation controls it. The pill and its buttons always work.
+  public func accepts(keyboard gesture: Gesture) -> Bool {
+    guard coordinator.isRemote else { return true }
+    if coordinator.capture != nil { return false }
+    return gesture != .cancel && gesture != .send
+  }
   public var status: Sink<String> = { _ in }
   public var progress: Sink<ModelProgress> = { _ in }
   public var cue: @MainActor () -> Void = {}
@@ -144,7 +150,8 @@ import Foundation
     phases(capture, coordinator.queue.first.map { $0.pasting ? .pasting : .transcribing } ?? .idle,
       coordinator.queue.contains { $0.incomplete })
     queued(coordinator.queue.count)
-    pending(coordinator.capture != nil || !coordinator.queue.isEmpty)
+    // The keyboard only watches Esc and Return for the dictations it started.
+    pending((coordinator.capture != nil || !coordinator.queue.isEmpty) && !coordinator.isRemote)
     for effect in effects {
       switch effect {
       case .open(let id):

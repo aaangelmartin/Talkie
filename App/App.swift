@@ -411,7 +411,10 @@ private final class Application: NSApplication {
     do {
       try keyboard.start { [weak self] gesture in
         let time = self?.keyboard.eventMS
-        DispatchQueue.main.async { self?.gesture(gesture, at: time) }
+        DispatchQueue.main.async {
+          guard let self, self.session.accepts(keyboard: gesture) else { return }
+          self.gesture(gesture, at: time)
+        }
       }
       listening = true
     } catch { return }

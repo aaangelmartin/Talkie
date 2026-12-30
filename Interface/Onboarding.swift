@@ -3,33 +3,21 @@ import Contracts
 import ImageIO
 import SwiftUI
 
-/// The walkie render, decoded at the size it is drawn. It lives as long as the guide.
-enum Walkie {
-  @MainActor static func load() -> CGImage? {
-    let url = Brand.resources.appendingPathComponent("walkie.png")
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 472,
-      kCGImageSourceShouldCacheImmediately: true,
-    ] as CFDictionary)
-  }
-}
-
 /// Six steps to the first dictation: what it is, permissions, the microphone, try it, the keys, done.
 struct GuideView: View {
   let workspace: Workspace
   let strings: Localization
   let finish: () -> Void
   @State var step: Int
-  @State private var walkie: CGImage?
   @State private var heard = false
-  @State private var byMicrophone = false
+  @State private var byMicrophone: Bool
+  @Environment(\.comfort) private var comfort
   init(_ workspace: Workspace, _ strings: Localization, step: Int = 1, finish: @escaping () -> Void) {
     self.workspace = workspace
     self.strings = strings
     self.finish = finish
     _step = State(initialValue: step)
-    _walkie = State(initialValue: Walkie.load())
+    _byMicrophone = State(initialValue: Lessons.linked(workspace))
   }
   var body: some View {
     Shell {
@@ -41,22 +29,20 @@ struct GuideView: View {
         .accessibilityLabel(strings.text("guide.step", String(step)))
     } content: {
       VStack(alignment: .leading, spacing: 18) {
-        if step != 5 { hero }
-        if step != 5 { VStack(alignment: .leading, spacing: 6) {
-          Text(strings.text("guide.title.\(step)")).type(.headline).fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-          Text(strings.text("guide.text.\(step)")).type(.body).soft().fixedSize(horizontal: false, vertical: true)
+        Stage(step: step, workspace: workspace, strings: strings, microphone: $byMicrophone)
+        VStack(alignment: .leading, spacing: 18) {
+          Text(strings.text(step == 5 ? Lessons(workspace, microphone: byMicrophone).detail : "guide.text.\(step)"))
+            .type(.body).soft().fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10)
+          switch step {
+          case 1: language
+          case 2: permissions
+          case 3: hearing
+          case 4: practice
+          case 5: LessonSteps(workspace: workspace, strings: strings, microphone: byMicrophone)
+          default: EmptyView()
+          }
         }
-        .padding(.horizontal, 10) }
-        switch step {
-        case 1: language
-        case 2: permissions
-        case 3: hearing
-        case 4: practice
-        case 5: LessonView(workspace: workspace, strings: strings, microphone: $byMicrophone)
-        default: shortcut
-        }
-        Spacer(minLength: 0)
+        .id(step).transition(.opacity)
         footer
       }
       .padding(14).frame(maxHeight: .infinity)
@@ -65,35 +51,11 @@ struct GuideView: View {
     .onChange(of: step, initial: true) {
       workspace.perform(.practice(step == 4 || step == 5))
       (heard, workspace.tried) = (false, [])
-      byMicrophone = linked
+      if step != 5 { byMicrophone = linked }
       // Leaving the step closes the microphone. Only the button opens it.
       if workspace.testing { workspace.perform(.test(false)) }
     }
     .onChange(of: workspace.level) { if workspace.testing, workspace.level > 0.25 { heard = true } }
-  }
-  /// The picture gives way: whatever the text needs, the buttons stay inside the window.
-  private var hero: some View {
-    GeometryReader { space in
-      ZStack(alignment: .bottom) {
-        Color.clear
-        if step == 1 {
-          Text(verbatim: "Talkie").type(.wordmark).foregroundStyle(Tint.glass.color)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, 24).padding(.bottom, 20)
-        }
-        if let walkie {
-          Image(decorative: walkie, scale: 2).resizable().interpolation(.high).scaledToFit()
-            .frame(height: space.size.height * 1.13)
-            .shadow(color: Tint.walkieShadow.color, radius: 11, x: 14, y: 18)
-            .padding(.bottom, -space.size.height * 0.25)
-            .offset(x: step == 1 ? 90 : 0)
-        }
-      }
-    }
-    .frame(minHeight: 90, maxHeight: 210)
-    .clipShape(Corner(Radius.inset))
-    .skin(.hero, Corner(Radius.inset))
-    .accessibilityHidden(true)
   }
   private var language: some View {
     Listing(radius: Radius.inset) {
@@ -114,14 +76,6 @@ struct GuideView: View {
     }
   }
   @ViewBuilder private var practice: some View {
-    HStack(spacing: 16) {
-      KeyCap(text: strings.text("key.name"), down: workspace.held, large: true)
-      if let state = PillState(workspace), !state.resting {
-        PillView(state: state, workspace: workspace, strings: strings)
-          .skin(Finish.pillBody.halo, Corner(Radius.pill), floats: true)
-      }
-    }
-    .padding(.horizontal, 10).frame(minHeight: 66)
     if workspace.missing.isEmpty {
       Text(workspace.practice ?? strings.text("guide.placeholder")).type(.body)
         .foregroundStyle(workspace.practice == nil ? Tint.inkSoft.color : Tint.ink.color)
@@ -180,13 +134,6 @@ struct GuideView: View {
       accessory
     }
   }
-  private var shortcut: some View {
-    Listing(radius: Radius.inset) {
-      Row(strings.text("key"), detail: strings.text("key.detail")) {
-        KeyCap(text: strings.text("key.name"), down: workspace.held)
-      }
-    }
-  }
   private var accessory: some View {
       Row(
         title: Text(strings.text("dji")),
@@ -206,16 +153,17 @@ struct GuideView: View {
       }
   }
   private var linked: Bool { if case .connected = workspace.devices.link { true } else { false } }
+  private func go(_ next: Int) { withAnimation(comfort.still ? nil : .guide) { step = next } }
   private var footer: some View {
     HStack(spacing: 8) {
       Spacer()
       switch step {
       case 4 where workspace.practice == nil:
-        Button(strings.text("skip")) { step = 5 }.buttonStyle(.quiet)
-      case 5 where !workspace.tried.isSuperset(of: LessonView.moves(microphone: byMicrophone)):
-        Button(strings.text("skip")) { step = 6 }.buttonStyle(.quiet)
+        Button(strings.text("skip")) { go(5) }.buttonStyle(.quiet)
+      case 5 where !workspace.tried.isSuperset(of: Lessons.moves(microphone: byMicrophone)):
+        Button(strings.text("skip")) { go(6) }.buttonStyle(.quiet)
       case 6: Button(strings.text("guide.done"), action: finish).buttonStyle(.main).keyboardShortcut(.defaultAction)
-      default: Button(strings.text("continue")) { step += 1 }.buttonStyle(.main).keyboardShortcut(.defaultAction)
+      default: Button(strings.text("continue")) { go(step + 1) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
       }
     }
   }

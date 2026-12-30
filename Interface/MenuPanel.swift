@@ -4,7 +4,6 @@ import SwiftUI
 /// Where a click in the menu leads.
 @MainActor struct Routes {
   var settings: (Section) -> Void = { _ in }
-  var history: () -> Void = {}
   var guide: () -> Void = {}
   var about: () -> Void = {}
   var close: () -> Void = {}
@@ -61,7 +60,11 @@ struct MenuView: View {
           Button { routes.settings(.vocabulary) } label: {
             Icon("book"); Text(strings.text("vocabulary"))
           }
-          Spacer()
+          Spacer(minLength: 0)
+          Button { routes.settings(.history) } label: {
+            Icon("clock"); Text(strings.text("history"))
+          }
+          Spacer(minLength: 0)
           Button { routes.settings(.talk) } label: {
             Icon("gearshape"); Text(strings.text("settings"))
           }
@@ -159,8 +162,8 @@ struct MenuView: View {
           CopyButton(strings: strings) { workspace.perform(.copyEntry(entry.audio.id)) }
         }
         .contentShape(Rectangle())
-        .onTapGesture { routes.history() }
-        .accessibilityAction(named: strings.text("history")) { routes.history() }
+        .onTapGesture { routes.settings(.history) }
+        .accessibilityAction(named: strings.text("history")) { routes.settings(.history) }
       }
     }
   }

@@ -65,7 +65,6 @@ import SwiftUI
     item?.button?.toolTip = label
     item?.button?.setAccessibilityLabel(label)
     windows.rename(.settings, strings.text("settings"))
-    windows.rename(.history, strings.text("history"))
     windows.rename(.about, strings.text("about"))
   }
 
@@ -93,7 +92,7 @@ import SwiftUI
 
   private var routes: Routes {
     Routes(
-      settings: { [weak self] in self?.showSettings($0) }, history: { [weak self] in self?.showHistory() },
+      settings: { [weak self] in self?.showSettings($0) },
       guide: { [weak self] in self?.showGuide() }, about: { [weak self] in self?.showAbout() },
       close: { [weak self] in if self?.menu?.panel.isKeyWindow == true { self?.closeMenu() } })
   }
@@ -150,13 +149,7 @@ import SwiftUI
       .settings, title: strings.text("settings"), size: NSSize(width: 700, height: 476), resizes: true,
       SettingsView(workspace: workspace, strings: strings, routes: routes, place: place))
   }
-  @objc public func showHistory() {
-    closeMenu()
-    prepare()
-    windows.show(
-      .history, title: strings.text("history"), size: NSSize(width: 560, height: 480), resizes: true,
-      HistoryView(workspace: workspace, strings: strings))
-  }
+  @objc public func showHistory() { showSettings(.history) }
   @objc public func showGuide() {
     closeMenu()
     prepare()
@@ -165,6 +158,8 @@ import SwiftUI
       GuideView(workspace, strings) { [weak self] in
         self?.workspace.perform(.onboarded)
         self?.windows.close(.guide)
+        // Show where Talkie lives from now on.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.openMenu(keyboard: false) }
       })
   }
   @objc private func showAboutSection() { showSettings(.about) }
@@ -183,7 +178,6 @@ import SwiftUI
     for view in [
       AnyView(MenuView(workspace: workspace, strings: strings, routes: routes)),
       AnyView(SettingsView(workspace: workspace, strings: strings, routes: routes, place: place).frame(width: 700, height: 476)),
-      AnyView(HistoryView(workspace: workspace, strings: strings).frame(width: 560, height: 480)),
       AnyView(GuideView(workspace, strings) {}.frame(height: 577)), AnyView(AboutView(strings).frame(width: 520, height: 480)),
     ] { _ = Gallery.draw(view, composes: false) }
     release()

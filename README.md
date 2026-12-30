@@ -33,9 +33,18 @@ Private, lightweight dictation for the Mac. Press a key, talk, and the text land
 - **Stay on your Mac.** Audio, text and screen context never leave it.
 - **Learn your words** from your vocabulary, your corrections and what is on screen.
 - **Clean up speech:** fillers, self-corrections, lists, numbers and code names.
-- **Use DJI Mic 3 buttons** over Bluetooth, with no receiver: orange starts and stops, link sends what you wrote or cancels while you talk. Optional.
+- **Use DJI Mic 3 buttons** over Bluetooth: orange starts and stops, link sends what you wrote or cancels while you talk. Optional.
 
 It is designed for Spanish mixed with English technical terms.
+
+## Compatibility
+
+| | |
+|---|---|
+| Mac | Apple silicon, macOS 26 or later |
+| Microphone | The Mac's own, or any other that macOS lists |
+| Keyboard | Right ⌘ |
+| Buttons on the microphone | **Only DJI Mic 3**, paired with the Mac over Bluetooth. No receiver, and no other model for now |
 
 ## Targets
 

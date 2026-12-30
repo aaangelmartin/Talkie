@@ -62,7 +62,7 @@ import SwiftUI
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: staging) }
     for path in [
-      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie.png", "design/assets/Brand/walkie-side.png", "NOTICE",
+      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie-turn.heics", "NOTICE",
     ] {
       let source = root.appendingPathComponent(path)
       try files.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
@@ -174,7 +174,7 @@ import SwiftUI
         }
         try save("settings-" + section.rawValue, window(
           SettingsView(workspace: full, strings: strings, routes: Routes(), place: place, now: now)
-            .frame(width: 700, height: section == .apps ? 620 : 476)))
+            .frame(width: 700, height: section == .apps ? 620 : section == .history ? 560 : 476)))
         full.devices.link = .connected(epoch: 1)
         full.preferences.dji = true
       }
@@ -182,8 +182,6 @@ import SwiftUI
       // Lists, drawn in the frame of the design previews.
       let log = workspace(spanish)
       log.history = [samples(spanish)[0], refactor(spanish), samples(spanish)[2]]
-      try save("history-window", window(
-        HistoryView(workspace: log, strings: strings, now: now).frame(width: 560, height: 420)))
       try save("history-rows", Listing {
         ForEach(log.history, id: \.audio.id) { HistoryRow(entry: $0, workspace: log, strings: strings, now: now) }
       }.frame(width: 550).background { Skin(finish: .plate, shape: Corner(Radius.glass)) })
@@ -229,7 +227,8 @@ import SwiftUI
         if mic { w.devices.link = .connected(epoch: 1) }
         if talking { recording(w, seconds: 3) }
         w.tried = Set(tried)
-        try save("lesson-" + name, window(LessonView(workspace: w, strings: strings, microphone: .constant(mic)).padding(14).frame(width: 520)))
+        try save("lesson-" + name, window(
+          Stage(step: 5, workspace: w, strings: strings, microphone: .constant(mic)).padding(14).frame(width: 520, height: 400)))
       }
       try save("about", window(AboutView(strings).frame(width: 520, height: 480)))
 

@@ -34,6 +34,8 @@ public struct Coordinator: Sendable {
     public fileprivate(set) var send = false, incomplete = false
     fileprivate var text: String?
     public fileprivate(set) var pasting = false
+    /// Started from the microphone, so the keyboard has no say in it.
+    public fileprivate(set) var remote = false
   }
   public private(set) var capture: Job?
   public private(set) var phase: Phase?
@@ -41,6 +43,10 @@ public struct Coordinator: Sendable {
   private var started = 0, down: Int?, epoch: UInt64?, lastLink: Int?
   private var provisional = false
   public private(set) var awaitingLink = false
+  /// The dictation in hand belongs to the microphone.
+  public var isRemote: Bool { capture?.remote ?? queue.last?.remote ?? false }
+  /// And the other way round: what the keyboard starts, the microphone leaves alone.
+  private var isKeyboards: Bool { capture.map { !$0.remote } ?? false }
   /// False while the key is still down and may turn out to be another shortcut.
   public var isConfirmed: Bool { capture != nil && !(provisional && down != nil) }
   private let preferences: Preferences
@@ -86,9 +92,10 @@ public struct Coordinator: Sendable {
           awaitingLink = false
         }
       case .orange(let generation, let time):
-        guard generation == epoch, (0...1000).contains(now - time) else { break }
+        guard generation == epoch, (0...1000).contains(now - time), !isKeyboards else { break }
         if capture == nil {
           begin(nextID, field, time, &effects)
+          capture?.remote = true
         } else if time - started < 300 {
           discard(&effects)
         } else {
@@ -97,7 +104,7 @@ public struct Coordinator: Sendable {
       case .toggle:
         if capture == nil { begin(nextID, field, now, &effects) } else { close(field, &effects) }
       case .link(let generation, let time):
-        guard acceptLink(generation, time, now) else { break }
+        guard acceptLink(generation, time, now), !isKeyboards else { break }
         // While talking the second button throws it away. After that it sends what is written.
         if capture != nil, phase != .closing { discard(&effects) } else { send(field, idle: true, &effects) }
       case .send: send(field, idle: false, &effects)

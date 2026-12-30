@@ -182,9 +182,9 @@
 "guide.title.4" = "Pulsa la tecla y habla";
 "guide.text.4" = "Púlsala otra vez cuando acabes. Tu texto aparecerá abajo.";
 "guide.placeholder" = "Tu texto…";
-"guide.title.6" = "Cuando quieras";
-"guide.text.6" = "Talkie espera en la barra de menús. Pulsa ⌘ derecho en cualquier app, habla y vuelve a pulsarlo.";
-"guide.done" = "Empezar a dictar";
+"guide.title.6" = "Todo listo";
+"guide.text.6" = "Talkie vive en la barra de menús, arriba. Ábrelo cuando quieras.";
+"guide.done" = "Abrir Talkie";
 "pill.unsaved" = "No he podido guardar el cambio";
 "dji.busy" = "Otra app, como MicPilot, está usando sus botones. Ciérrala.";
 "dji.taken" = "Ocupado";
@@ -240,3 +240,4 @@
 "lesson.mic.send.2" = "Para antes con el naranja";
 "lesson.mic.cancel.1" = "Pulsa el naranja y habla";
 "lesson.mic.cancel.2" = "Ahora el botón de enlace";
+"section.history" = "Historial";

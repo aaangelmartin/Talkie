@@ -182,9 +182,9 @@
 "guide.title.4" = "Press the key and talk";
 "guide.text.4" = "Press it again when you finish. Your text will appear below.";
 "guide.placeholder" = "Your text…";
-"guide.title.6" = "Ready when you are";
-"guide.text.6" = "Talkie waits in the menu bar. Press right ⌘ in any app, talk and press it again.";
-"guide.done" = "Start dictating";
+"guide.title.6" = "Ready to go";
+"guide.text.6" = "Talkie lives in the menu bar, at the top of the screen. Open it whenever you like.";
+"guide.done" = "Open Talkie";
 "pill.unsaved" = "Couldn’t save the change";
 "dji.busy" = "Another app, like MicPilot, is using its buttons. Close it.";
 "dji.taken" = "In use";
@@ -240,3 +240,4 @@
 "lesson.mic.send.2" = "First stop with orange";
 "lesson.mic.cancel.1" = "Press orange and talk";
 "lesson.mic.cancel.2" = "Now the link button";
+"section.history" = "History";

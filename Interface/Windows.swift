@@ -44,7 +44,7 @@ final class CaseWindow: NSWindow {
 
 /// Creates each window on demand and lets go of it, with its views and images, when it closes.
 @MainActor final class Windows: NSObject, NSWindowDelegate {
-  enum Kind: Hashable { case settings, history, guide, about }
+  enum Kind: Hashable { case settings, guide, about }
   private var open = [Kind: NSWindow]()
   var closed: (Kind) -> Void = { _ in }
   private let strings: Localization

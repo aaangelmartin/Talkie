@@ -3,7 +3,7 @@ import Contracts
 import SwiftUI
 
 public enum Section: String, CaseIterable, Sendable {
-  case talk, vocabulary, text, apps, dji, privacy, about
+  case talk, history, vocabulary, text, apps, dji, privacy, about
 }
 
 /// Scrolls only when the content is taller than the window.
@@ -31,17 +31,20 @@ struct SettingsView: View {
   var now: Date?
   var body: some View {
     Shell {
-      EmptyView()
+      // The same two lights as the pill: recording on the left, past the window buttons, and the
+      // status on the right.
+      Light(lamp: workspace.capture == .recording || workspace.testing ? .rec : .off).padding(.leading, 68)
     } title: {
       Text(strings.text("settings"))
     } trailing: {
-      Light(lamp: workspace.capture == .recording ? .rec : workspace.lamp)
+      Light(lamp: workspace.lamp)
     } content: {
       HStack(spacing: 0) {
         sidebar
         Pane {
           switch place.section {
           case .talk: TalkSection(workspace: workspace, strings: strings)
+          case .history: HistorySection(workspace: workspace, strings: strings, now: now)
           case .vocabulary: VocabularySection(workspace: workspace, strings: strings, now: now)
           case .text: TextSection(workspace: workspace, strings: strings)
           case .apps: AppsSection(workspace: workspace, strings: strings)
@@ -369,7 +372,7 @@ struct PrivacySection: View {
     }
     Listing(radius: Radius.inset) {
       Row(strings.text("history"), detail: strings.text("privacy.audio")) {
-        Button(strings.text("history.open")) { routes.history() }.buttonStyle(.rubber)
+        Button(strings.text("history.open")) { routes.settings(.history) }.buttonStyle(.rubber)
       }
       ClearRow(workspace: workspace, strings: strings)
     }

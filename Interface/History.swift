@@ -85,36 +85,26 @@ struct HistoryRow: View {
   }
 }
 
-struct HistoryView: View {
+struct HistorySection: View {
   let workspace: Workspace
   let strings: Localization
   var now: Date?
   var body: some View {
     let entries = workspace.history.filter(\.hasText)
-    Shell {
-      EmptyView()
-    } title: {
-      Text(strings.text("history"))
-    } trailing: {
-      Light(lamp: workspace.capture == .recording ? .rec : workspace.lamp)
-    } content: {
-      Pane {
-        if !workspace.recovered.isEmpty {
-          Listing(radius: Radius.inset) {
-            ForEach(workspace.recovered, id: \.id) { clip in RecoveredRow(clip: clip, workspace: workspace, strings: strings) }
-          }
-        }
-        if entries.isEmpty {
-          Text(strings.text("history.empty")).type(.body).soft().padding(.horizontal, 14)
-        } else {
-          Listing(radius: Radius.inset) {
-            ForEach(entries, id: \.audio.id) { entry in
-              HistoryRow(entry: entry, workspace: workspace, strings: strings, now: now)
-            }
-          }
-          Listing(radius: Radius.inset) { ClearRow(workspace: workspace, strings: strings) }
+    if !workspace.recovered.isEmpty {
+      Listing(radius: Radius.inset) {
+        ForEach(workspace.recovered, id: \.id) { clip in RecoveredRow(clip: clip, workspace: workspace, strings: strings) }
+      }
+    }
+    if entries.isEmpty {
+      Text(strings.text("history.empty")).type(.body).soft().padding(.horizontal, 14)
+    } else {
+      Listing(radius: Radius.inset) {
+        ForEach(entries, id: \.audio.id) { entry in
+          HistoryRow(entry: entry, workspace: workspace, strings: strings, now: now)
         }
       }
+      Listing(radius: Radius.inset) { ClearRow(workspace: workspace, strings: strings) }
     }
   }
 }

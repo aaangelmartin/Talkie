@@ -105,13 +105,13 @@ struct CopyButton: View {
         if shown { Icon("checkmark") }
         Text(strings.text(shown ? "copied" : "copyText"))
       } else {
-        Icon(shown ? "checkmark" : "square.on.square").foregroundStyle((shown ? Tint.ready : .inkSoft).color)
+        Icon(shown ? "checkmark" : "square.on.square").foregroundStyle((shown ? Tint.ink : .inkSoft).color)
       }
     }
     .buttonStyle(Rubber(kind: labelled ? .regular : .quiet))
     .accessibilityLabel(strings.text(shown ? "copied" : "copyText"))
     .task(id: copied) {
-      guard copied > 0, (try? await Task.sleep(for: .seconds(1.4))) != nil else { return }
+      guard copied > 0, (try? await Task.sleep(for: .seconds(0.8))) != nil else { return }
       shown = false
     }
   }
