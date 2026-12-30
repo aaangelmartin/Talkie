@@ -1,6 +1,6 @@
 # Developing Talkie
 
-Use Apple Silicon, macOS 26+ and Command Line Tools with Swift 6.2+. Run commands from the repository root. SwiftPM needs network access on first use. Only SpeechHelper links FluidAudio, with optional traits disabled.
+Use Apple Silicon, macOS 26+ and Command Line Tools with Swift 6.2+. Run commands from the repository root. SwiftPM needs network access on first use. Of the shipped processes only SpeechHelper links FluidAudio, with optional traits disabled.
 
 ```sh
 scripts/check build
@@ -29,12 +29,12 @@ Use a compiled Parakeet Ultra directory and mono 16 kHz WAV. The first command m
 
 1. Create a signing identity once with `scripts/identity`. Existing identities are preserved. The development Mac already has one. Only with the user present, run `TALKIE_SIGN="Talkie Local Signing" scripts/sign` and review `scripts/check sign`. Stop if Keychain needs intervention. Leave system trust unchanged.
 2. Run `scripts/model "$MODEL"` and `scripts/install`. The model is staged and verified against SHA-256 before registration. The installer refuses to overwrite an existing app.
-3. Open Talkie. Grant microphone and Accessibility access through the menu, quit and reopen. Start in an empty TextEdit document. Test holding right ⌘, tapping for less than 250 ms, tapping again, ⌘C, Esc, focus changes and right ⌘ with Return. Check the paste before manually sending.
-4. Test the Mac microphone and then DJI as default input. Measure first-word retention and the 20 phrases on each. The base app has no Bluetooth support. Use a separate rig for DJI buttons.
+3. Open Talkie. Grant microphone and Accessibility access through the menu, quit and reopen. Start in the [local PasteTarget fixture](../Bench/README.md), never in a live message. Test holding right ⌘, tapping for less than 250 ms, tapping again, ⌘C, Esc, focus changes and right ⌘ with Return. Check the paste before manually sending.
+4. Test the Mac microphone and then DJI as default input. Measure first-word retention and the 20 phrases on each. DJI is disabled by default. Use the [supervised button rig](../Bench/README.md).
 5. Verify permission continuity on update with the same identity.
 
 ## Integration
 
-See `Contracts/Contracts.swift`, v1.1 additions in `Contracts/InterfaceState.swift`, XPC messages in `Contracts/Wire.swift` and simulators in `Harness/`. The integrator owns contracts, package, SQLite and scripts. Adapters live in separate folders. `Core/Coordinator.handle` takes monotonic milliseconds. Each capture has its own UUID. The host saves before notifying the coordinator. Focus loss permanently invalidates earlier destinations.
+See `Contracts/Contracts.swift`, v1.2 additions in `Contracts/InterfaceState.swift`, XPC messages in `Contracts/Wire.swift` and simulators in `Harness/`. The integrator owns contracts, package, SQLite and scripts. Adapters live in separate folders. `Core/Coordinator.handle` takes monotonic milliseconds. Each capture has its own UUID. The host saves before notifying the coordinator. Focus loss permanently invalidates earlier destinations.
 
-Audio is 16 kHz mono little-endian Float32 PCM. Read only the committed prefix. Test with synthetic data. Under `~/Library/Application Support/Talkie`, SQLite uses WAL and migrates legacy records transactionally. Startup and periodic maintenance find orphan PCM for explicit retry and purge audio at 24 hours. History survives audio removal. The temporary paste adapter replaces the clipboard and cannot verify insertion or send automatically. The menu flags errors. Visible history, retry controls and clipboard restoration are pending.
+Audio is 16 kHz mono little-endian Float32 PCM. Read only the committed prefix. Test with synthetic data. Under `~/Library/Application Support/Talkie`, SQLite uses WAL and migrates legacy records transactionally. Startup and periodic maintenance find orphan PCM for explicit retry and purge audio at 24 hours. History survives audio removal. The paste adapter restores the clipboard after verified insertion if it still owns the offer. Automatic sending is disabled by default. The menu flags errors. Visible history and manual retry controls are pending. The app retries a failed transcription once from the same file.

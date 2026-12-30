@@ -87,7 +87,7 @@ Swift for Apple Silicon and macOS 26+. No Electron, Rust or server in the app.
 | Menu bar and pill | AppKit |
 | Settings and history | SwiftUI |
 | DJI buttons | IOBluetooth or Bluetooth LE after device tests |
-| Microphone | Core Audio target, provisional AVCaptureSession |
+| Microphone | Core Audio HAL |
 | Recognition | Parakeet Ultra through FluidAudio in an XPC helper |
 | Context and paste | Accessibility, clipboard and CGEvent |
 | Correction and cleanup | Custom Swift |

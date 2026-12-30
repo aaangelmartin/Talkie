@@ -59,7 +59,7 @@ The biggest uncertainty is the DJI itself. Opening the DJI Mic Mini over Bluetoo
 
 Never use channels 10 or 11. They locked up a Mic Mini [D]. Play feedback on the Mac, never on DJI. A keyboard shortcut or the pill must always stop recording if a button goes missing. Red means an open microphone, green means ready and blue means a Bluetooth-connected DJI Mic 3.
 
-Target direct Core Audio on the selected input. Query its real format. The audio thread only copies samples. Convert off-thread to **16 kHz mono little-endian Float32 PCM** and write every 250 ms. Wave 0 uses AVCaptureSession and writes each buffer. XPC reads only confirmed samples from this file. Preserve captured material and suppress sending on disk full, missing samples or input changes. Sound the cue once real audio arrives. Losing 150 ms can erase opening words like “Crea” or “Busca” [M]. Never conceal an open microphone.
+Target direct Core Audio on the selected input. Query its real format. The audio thread only copies samples. Convert off-thread to **16 kHz mono little-endian Float32 PCM** and write every 250 ms. Wave 1 replaces the provisional AVCaptureSession path with input-only HAL capture. XPC reads only confirmed samples from this file. Preserve captured material and suppress sending on disk full, missing samples or input changes. Sound the cue once real audio arrives. Losing 150 ms can erase opening words like “Crea” or “Busca” [M]. Never conceal an open microphone.
 
 ## State model
 
@@ -88,7 +88,7 @@ Starting another dictation never cancels earlier ones. Esc cancels explicitly. L
 
 1. **Level.** Boost very quiet speech. At −30 dB, 14 of 20 phrases failed. Matching levels recovered nearly all [M].
 2. **Silence.** Pad both ends by 0.3 s. Both 0.1 and 0.5 s performed worse [M].
-3. **Parallel passes.** One baseline and one personalized pass took 84 ms together versus 48 ms for one [M]. Text comparisons used sequential runs. Parallel equivalence needs confirmation. Wave 0 runs only the baseline.
+3. **Parallel passes.** One baseline and one personalized pass took 84 ms together versus 48 ms for one [M]. Text comparisons used sequential runs. Wave 1 compared both modes on a synthetic fixture. Verify on a representative corpus before release. Without eligible terms only the baseline runs.
 4. **Merge.** Baseline wins. The second pass may supply only a listed word that sounds similar. Replace only that word, preserving its neighbors. Protect negations, figures and commands immediately. The prototype replaced whole spans and could erase “no”. On 20 phrases and 24 traps it recovered Supabase, merge and refactor and rejected observed harmful edits [M]. The same examples were used for tuning. README still needs its spoken form “ridmi”.
 5. **Phonetic correction.** Preserve valid Spanish words like “el Inter”, “línea” and “Jason”. This may leave “pásale el linter” wrong until corrected and learned.
 6. **Rule-based cleanup.** Remove “eh” and repetitions, resolve “el martes, no, perdona, el jueves”, format lists and numbers. Protect negations, figures, paths, commands and quotations.
@@ -119,7 +119,7 @@ A similar single-word correction counts as one vote. Two distinct dictations pro
 3. Paste with ⌘V. Restore the clipboard only after the app reads it and only if nobody changed it.
 4. Send Return only on request and after observing insertion in that field. Posting ⌘V proves nothing about insertion [D].
 
-If verification is unavailable, leave the paste in place and ask for another link tap in the pill. Never press Return with empty text or an uncertain destination. macOS may require clipboard read permission [D]. Without it, paste without restoring. The provisional adapter waits for a read but does not restore or automatically send.
+If verification is unavailable, leave the paste in place and ask for another link tap in the pill. Never press Return with empty text or an uncertain destination. macOS may require clipboard read permission [D]. Without it, paste without restoring. The integrated adapter requires both a provider read and an exact field-state match before restoring. Automatic Return also requires a validated app. The passive shortcut observer still needs a safety review before testing commands outside the local fixture.
 
 After a crash, recover audio on restart without automatic paste or send. Delete audio at 24 hours. The WAL store keeps history and finds complete Float32 samples even when the last sample was interrupted.
 
