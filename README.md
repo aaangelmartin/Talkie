@@ -1,10 +1,14 @@
-<img src="design/assets/Brand/app-icon.png" width="96" height="96" alt="Talkie icon">
+<div align="center">
+
+<img src="assets/icon.png" width="160" height="160" alt="Talkie logo">
 
 # Talkie
 
 **Push to type.**
 
 Private, lightweight dictation for the Mac. Press a key, talk, and the text lands at your cursor.
+
+</div>
 
 ![Two Talkie walkies](design/assets/Brand/walkies-studio.jpg)
 
