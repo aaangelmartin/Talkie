@@ -121,6 +121,11 @@ private final class Drain: @unchecked Sendable {
     defer { drain = nil }
     return drain?.finish(interrupted: interrupted)
   }
+  /// Call before processing a host sleep event if the host also observes willSleep.
+  /// NotificationCenter does not specify which observer will run first.
+  public func prepareForSleep() {
+    if drain != nil { partial = close(interrupted: true) }
+  }
   public func finish() -> Audio? {
     defer { partial = nil }
     return partial ?? close(interrupted: false)
