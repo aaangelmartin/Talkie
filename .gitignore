@@ -1,0 +1,16 @@
+.DS_Store
+.build/
+*.app
+*.xcodeproj
+DerivedData/
+
+# Voice recordings and speech models never go in the repository
+*.wav
+*.m4a
+*.caf
+*.aiff
+*.mp3
+*.mlmodelc/
+*.mlpackage/
+
+.env*
