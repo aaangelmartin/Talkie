@@ -47,6 +47,8 @@ struct Token {
   let startsSentence: Bool
   /// Paths, commands, quotes, URLs, code and figures: rules must leave them alone.
   var shielded: Bool
+  /// The command line tool named just before, when this is where its action goes.
+  var tool: String?
   var isLocked: Bool {
     shielded || Words.negations.contains(lower) || Words.numbers.contains(lower)
   }
@@ -162,22 +164,43 @@ struct Draft {
 
   /// "git push origin": from the tool name up to punctuation or a Spanish word.
   private func shieldCommands(_ t: inout [Token]) {
+    var sentences = Set<Int>()
     var i = 0
-    while i < t.count {
-      let isGitHub = t[i].fold == "git" && i + 1 < t.count && t[i + 1].fold == "hub"
-      if Words.commandLine.contains(t[i].text), !isGitHub {
-        var j = i + 1
-        while j < t.count, isAdjacent(t[j - 1], t[j]),
-          t[j].shielded
-            || !(Words.spanishCommon.contains(t[j].lower) || lexicon.isSpanish(t[j].lower))
-        { j += 1 }
-        if j > i + 1 {
-          for k in i..<j { t[k].shielded = true }
-          i = j
-          continue
-        }
+    while i + 1 < t.count {
+      // A capital only starts the sentence: "Git merge main". "Swift" elsewhere is a name.
+      let name = t[i].startsSentence && Tools.actions[t[i].lower] != nil ? t[i].lower : t[i].text
+      guard Words.commandLine.contains(name), isAdjacent(t[i], t[i + 1]),
+        !(t[i].fold == "git" && t[i + 1].fold == "hub")
+      else {
+        i += 1
+        continue
       }
-      i += 1
+      if !t[i].shielded, !t[i + 1].shielded, t[i + 1].text.allSatisfy(\.isLetter),
+        !Words.spanishCommon.contains(t[i + 1].lower),
+        !Words.englishCommon.contains(t[i + 1].lower),
+        !t[i + 1].isLocked, Tools.actions[name] != nil || Tools.others.contains(name)
+      {
+        t[i + 1].tool = name
+      }
+      // A misheard action may look Spanish; what follows it is still a command.
+      var j = t[i + 1].tool == nil ? i + 1 : i + 2
+      while j < t.count, isAdjacent(t[j - 1], t[j]), !["and", "then"].contains(t[j].lower),
+        t[j].shielded
+          || !(Words.spanishCommon.contains(t[j].lower) || lexicon.isSpanish(t[j].lower))
+      { j += 1 }
+      if j > i + 1 {
+        for k in i..<j { t[k].shielded = true }
+        sentences.insert(t[i].sentence)
+      }
+      i = j
+    }
+    // "git merge de la rama merch": there it is the name of a branch.
+    for k in t.indices.dropFirst() where sentences.contains(t[k].sentence) {
+      if ["rama", "branch", "archivo", "fichero", "file", "carpeta", "folder"]
+        .contains(t[k - 1].lower), isAdjacent(t[k - 1], t[k])
+      {
+        t[k].shielded = true
+      }
     }
   }
 

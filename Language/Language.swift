@@ -18,6 +18,8 @@ public struct Engine: TextEngine {
   }
   let learned: Learned
   let lexicon: Lexicon
+  /// Show it when it is not `ready`: words are then barely corrected.
+  public var status: Lexicon.Status { lexicon.status }
 
   /// Create a new engine whenever `learned` changes. The first one loads the word lists of macOS,
   /// about 35 ms, so create it when the app starts.
@@ -55,6 +57,8 @@ public struct Engine: TextEngine {
     if let biased = speech.biased {
       Fusion(terms: terms, learned: learned).apply(biased, to: &draft)
     }
+    Tools(terms: terms, learned: learned)
+      .apply(biased: speech.biased, onlyConfirmed: literal, to: &draft)
     if !literal {
       if !context.selection.isEmpty, Command.isRewrite(draft) {
         return Output(intent: .rewrite(draft.text), revision: draft.revision)

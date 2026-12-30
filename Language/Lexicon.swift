@@ -12,24 +12,36 @@ func fold(_ word: some StringProtocol) -> String {
 
 /// Tells valid words from misheard ones. It errs towards "valid", which leaves the text alone.
 public struct Lexicon: Sendable {
-  /// False when macOS has no Spanish word list: the corrector then stays off.
-  public let ready: Bool
+  public enum Status: Sendable, Equatable {
+    case ready
+    /// macOS lacks a word list. Without both, every word counts as valid and is left alone.
+    case missing(spanish: Bool, english: Bool)
+  }
+  public let status: Status
+  public var ready: Bool { status == .ready }
   private let spanish, english: @Sendable (String) -> Bool
 
+  /// A nil list stands for one that macOS could not provide.
   public init(
-    spanish: @escaping @Sendable (String) -> Bool, english: @escaping @Sendable (String) -> Bool
+    spanish: (@Sendable (String) -> Bool)?, english: (@Sendable (String) -> Bool)?
   ) {
-    ready = true
-    self.spanish = spanish
-    self.english = english
+    status =
+      spanish != nil && english != nil
+      ? .ready : .missing(spanish: spanish == nil, english: english == nil)
+    self.spanish = spanish ?? { _ in true }
+    self.english = english ?? { _ in true }
   }
-  private init() {
+  /// Asks macOS again. Use it to retry after `missing`; otherwise `system` is enough.
+  public static func load() -> Lexicon {
     let lists = WordLists()
-    ready = lists.spanish != nil
-    spanish = { lists.contains($0, lists.spanish) }
-    english = { lists.contains($0, lists.english) }
+    func check(_ list: NLEmbedding?) -> (@Sendable (String) -> Bool)? {
+      guard list != nil else { return nil }
+      let isSpanish = list === lists.spanish
+      return { lists.contains($0, isSpanish ? lists.spanish : lists.english) }
+    }
+    return Lexicon(spanish: check(lists.spanish), english: check(lists.english))
   }
-  public static let system = Lexicon()
+  public static let system = load()
 
   func isSpanish(_ word: String) -> Bool {
     let w = word.lowercased()
@@ -42,7 +54,7 @@ public struct Lexicon: Sendable {
   }
   func isEnglish(_ word: String) -> Bool {
     let w = word.lowercased()
-    if english(w) { return true }
+    if !ready || english(w) { return true }
     for (ending, stems) in [
       ("ies", ["y"]), ("es", ["", "e"]), ("s", [""]), ("ed", ["", "e"]), ("ing", ["", "e"]),
       ("ly", [""]), ("er", ["", "e"]), ("'s", [""]), ("n't", [""]),
