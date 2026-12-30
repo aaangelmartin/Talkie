@@ -5,18 +5,28 @@ import SwiftUI
 /// The dark buttons of the design. The native ones sit on top, invisible, and do the work, so
 /// clicks, shortcuts and VoiceOver stay those of macOS.
 struct WindowButtons: View {
+  /// Windows of a fixed size keep the third one dark, like macOS.
+  var zooms = false
   @State private var hovered = false
+  @Environment(\.appearsActive) private var active
   var body: some View {
     HStack(spacing: 8) {
-      ForEach(["xmark", "minus", "plus"], id: \.self) { name in
-        Color.clear.frame(width: 12, height: 12).skin(.windowButton, .capsule)
-          .overlay {
-            Image(systemName: name).font(.system(size: 7, weight: .bold)).opacity(hovered ? 1 : 0).soft()
-          }
-      }
+      light("xmark", .talk)
+      light("minus", .ink)
+      light("plus", zooms ? .ink : nil)
     }
     .onContinuousHover { phase in if case .active = phase { hovered = true } else { hovered = false } }
     .accessibilityHidden(true)
+  }
+  private func light(_ name: String, _ tint: Tint?) -> some View {
+    let lit = tint.flatMap { active || hovered ? $0 : nil }
+    return Color.clear.frame(width: 12, height: 12).skin(.windowButton, .capsule)
+      .overlay { if let lit { Capsule().fill(lit.color) } }
+      .overlay {
+        if hovered, tint != nil {
+          Image(systemName: name).font(.system(size: 7, weight: .bold)).foregroundStyle(Tint.glass.color.opacity(0.75))
+        }
+      }
   }
 }
 

@@ -93,7 +93,7 @@ struct HistoryView: View {
   var body: some View {
     let entries = workspace.history.filter(\.hasText)
     Shell {
-      WindowButtons()
+      WindowButtons(zooms: true)
     } title: {
       Text(strings.text("history"))
     } trailing: {

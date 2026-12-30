@@ -13,7 +13,7 @@ Talkie is a small, very well-made device: a matte graphite walkie with a black s
 Every window is built from the parts of the walkie, in this order from the outside in:
 
 1. **Body.** `body` with the grain tile and a lit top edge (`shadow-body`). It is the frame and the cap of a window.
-2. **Cap.** The top strip. Lights live in its corners, recording on the left and status on the right, with the name Talkie between them. Windows with macOS buttons put those on the left and keep only the status light.
+2. **Cap.** The top strip. Lights live in its corners, recording on the left and status on the right, with the name Talkie between them. Windows with macOS buttons put those on the left and keep only the status light. The buttons light up while the window is active, close in `talk` and the others in `ink`, and go dark when it is not.
 3. **Brow.** Where the cap meets the plate: a `groove` line with a light line above it that curves down at both corners. It is the signature of the front of the walkie; every window has it.
 4. **Plate.** `plate`, smoked, with the same grain. Content sits here.
 5. **Glass.** Screens set into the plate: status, fields, menus, suggestions. `glass` with `shadow-glass`.

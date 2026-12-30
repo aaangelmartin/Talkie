@@ -31,7 +31,7 @@ struct SettingsView: View {
   var now: Date?
   var body: some View {
     Shell {
-      WindowButtons()
+      WindowButtons(zooms: true)
     } title: {
       Text(strings.text("settings"))
     } trailing: {
