@@ -1,0 +1,7 @@
+"quit" = "Quit Talkie";
+"permissions" = "Allow microphone and Accessibility";
+"error" = "Talkie could not complete dictation";
+"saved" = "Saved to history";
+"confirm" = "Check the paste and press Return yourself";
+"ready" = "Ready";
+"recording" = "Recording";
