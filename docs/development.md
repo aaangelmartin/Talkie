@@ -68,7 +68,7 @@ Keep the snapshots out of the repository.
 
 ## Interface API v1.7
 
-New in 1.7: `Preferences.askFirst` replaces `autoSend`: an explicit send needs one press unless the app is listed. Pressing both buttons of the microphone within 250 ms cancels, so text sent from it is never pasted earlier than that. `Intent.discard` is the spoken cancel. Actions `cancel` and `alwaysPill(Bool)`, `Preferences.alwaysPill`, `Workspace.tried` with the moves made in the guide, and the `press` tone, which answers a confirmed key before the microphone opens.
+New in 1.7: `Preferences.askFirst` replaces `autoSend`: an explicit send needs one press unless the app is listed. The link button cancels while talking and sends afterwards. Actions `cancel` and `alwaysPill(Bool)`, `Preferences.alwaysPill`, `Workspace.tried` with the moves made in the guide, and the `press` tone, which answers a confirmed key before the microphone opens.
 
 The host owns one `@MainActor @Observable Contracts.Workspace` through `Console.workspace`. Read it directly in SwiftUI or use Observation tracking. The host updates it on the main actor. Views send `workspace.perform(action)` and do not write device state.
 

@@ -23,7 +23,6 @@ import Foundation
     if workspace.practising, workspace.capture == .recording {
       switch gesture {
       case .press, .toggle, .orange: workspace.tried.insert(.talk)
-      case .send, .link: workspace.tried.insert(.send)
       default: break
       }
     }
@@ -90,7 +89,9 @@ import Foundation
   public func tone(_ tone: Tone) {
     switch tone {
     case .done where workspace.status != "deleted": show(.pasted)
-    case .sent: show(.sent)
+    case .sent:
+      if workspace.practising { workspace.tried.insert(.send) }
+      show(.sent)
     case .cancel:
       settleRest(as: .cancelled)
       if workspace.practising { workspace.tried.insert(.cancel) }

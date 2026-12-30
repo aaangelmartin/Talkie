@@ -25,8 +25,6 @@ public enum Effect: Sendable {
   case enter(UUID?, Field)
   case savedOnly(UUID)
   case confirm(UUID)
-  /// Come back with a tick after these milliseconds.
-  case wait(Int)
 }
 public struct Coordinator: Sendable {
   public enum Phase: Sendable { case opening, recording, closing }
@@ -36,17 +34,12 @@ public struct Coordinator: Sendable {
     public fileprivate(set) var send = false, incomplete = false
     fileprivate var text: String?
     public fileprivate(set) var pasting = false
-    /// Nothing is pasted before this moment, so pressing both buttons can still cancel it.
-    fileprivate var earliest = 0
   }
   public private(set) var capture: Job?
   public private(set) var phase: Phase?
   public private(set) var queue = [Job]()
   private var started = 0, down: Int?, epoch: UInt64?, lastLink: Int?
   private var provisional = false
-  /// Two buttons of the microphone this close together are one gesture.
-  private static let together = 250
-  private var pressed: (orange: Int?, link: Int?) = (nil, nil)
   public private(set) var awaitingLink = false
   /// False while the key is still down and may turn out to be another shortcut.
   public var isConfirmed: Bool { capture != nil && !(provisional && down != nil) }
@@ -94,25 +87,19 @@ public struct Coordinator: Sendable {
         }
       case .orange(let generation, let time):
         guard generation == epoch, (0...1000).contains(now - time) else { break }
-        pressed.orange = time
-        if let link = pressed.link, abs(time - link) <= Self.together, cancelBoth(&effects) { break }
         if capture == nil {
           begin(nextID, field, time, &effects)
         } else if time - started < 300 {
           discard(&effects)
         } else {
           close(field, &effects)
-          capture?.earliest = now + Self.together
         }
       case .toggle:
         if capture == nil { begin(nextID, field, now, &effects) } else { close(field, &effects) }
       case .link(let generation, let time):
         guard acceptLink(generation, time, now) else { break }
-        pressed.link = time
-        if let orange = pressed.orange, abs(time - orange) <= Self.together, cancelBoth(&effects) { break }
-        let wasCapturing = capture != nil
-        send(field, idle: true, &effects)
-        if wasCapturing { capture?.earliest = now + Self.together }
+        // While talking the second button throws it away. After that it sends what is written.
+        if capture != nil, phase != .closing { discard(&effects) } else { send(field, idle: true, &effects) }
       case .send: send(field, idle: false, &effects)
       }
     case .opened(let id):
@@ -177,10 +164,6 @@ public struct Coordinator: Sendable {
       if capture != nil && now - started >= 300000 { close(field, &effects) }
     }
     while let job = queue.first, let text = job.text, !job.pasting {
-      if now < job.earliest {
-        effects.append(.wait(job.earliest - now))
-        break
-      }
       guard let target = job.field, target == field else {
         effects.append(.savedOnly(job.id))
         queue.removeFirst()
@@ -222,18 +205,6 @@ public struct Coordinator: Sendable {
     if let field, !preferences.excluded.contains(field.bundleID) { capture?.field = field }
     phase = .closing
     effects.append(.close(job.id))
-  }
-  private mutating func cancelBoth(_ effects: inout [Effect]) -> Bool {
-    if capture != nil {
-      discard(&effects)
-    } else if let job = queue.last, !job.pasting {
-      queue.removeLast()
-      effects.append(.cancel(job.id))
-    } else {
-      return false
-    }
-    pressed = (nil, nil)
-    return true
   }
   private mutating func reset() {
     capture = nil

@@ -287,27 +287,27 @@ import Persistence
       }
       precondition(state.handle(.pasted(id, .verified), at: 504, field: field).isEmpty)
     }
-    // Both buttons of the microphone together cancel, whichever comes first. Apart, they do not.
-    for (first, second, gap, cancels) in [("o", "l", 120, true), ("l", "o", 120, true), ("o", "l", 400, false)] {
+    // The link button: throws away what is being said, and sends what was said before.
+    for when in ["talking", "transcribing", "written"] {
       var state = Coordinator()
       let id = UUID()
-      func press(_ key: String, _ ms: Int) -> [Effect] {
-        state.handle(.gesture(key == "o" ? .orange(epoch: 1, ms: ms) : .link(epoch: 1, ms: ms)), at: ms, field: field, nextID: id)
+      func issue(_ event: Event, _ ms: Int) -> [Effect] { state.handle(event, at: ms, field: field, nextID: id) }
+      func link(_ ms: Int) -> [Effect] { issue(.gesture(.link(epoch: 1, ms: ms)), ms) }
+      _ = issue(.gesture(.connected(1)), 0)
+      _ = issue(.gesture(.orange(epoch: 1, ms: 1000)), 1000)
+      if when == "talking" {
+        guard case .discard(id)? = link(5000).first, state.capture == nil, state.queue.isEmpty else { fatalError() }
+        continue
       }
-      _ = state.handle(.gesture(.connected(1)), at: 0, field: field)
-      _ = press("o", 1000)
-      _ = press(first, 5000)
-      _ = state.handle(.closed(id, Audio(id, file, 1)), at: 5001, field: field)
-      let early = state.handle(.recognized(id, "hello"), at: 5050, field: field)
-      guard case .wait(200)? = early.first else { fatalError("\(early)") }
-      if gap > 250 {
-        guard case .deliver? = state.handle(.tick, at: 5250, field: field).first else { fatalError() }
-      }
-      let effects = press(second, 5000 + gap)
-      if cancels {
-        guard case .cancel(id)? = effects.first, state.queue.isEmpty, state.capture == nil else { fatalError() }
+      _ = issue(.gesture(.orange(epoch: 1, ms: 5000)), 5000)
+      _ = issue(.closed(id, Audio(id, file, 1)), 5001)
+      if when == "transcribing" { precondition(link(5100).isEmpty) }
+      _ = issue(.recognized(id, "hello"), 5200)
+      let pasted = issue(.pasted(id, .verified), 5300)
+      if when == "transcribing" {
+        guard case .enter(id, field)? = pasted.first else { fatalError() }
       } else {
-        precondition(effects.isEmpty && state.queue.first?.send == true)
+        guard pasted.isEmpty, case .pressReturn(field)? = link(9000).first else { fatalError() }
       }
     }
     // The text goes where the cursor is when the user stops. After that, moving away blocks it.

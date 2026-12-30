@@ -62,7 +62,7 @@ import SwiftUI
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: staging) }
     for path in [
-      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie.png", "design/assets/Brand/mic-side.png", "NOTICE",
+      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie.png", "design/assets/Brand/walkie-side.png", "NOTICE",
     ] {
       let source = root.appendingPathComponent(path)
       try files.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
@@ -222,14 +222,14 @@ import SwiftUI
       }
       // The lesson at every moment, with each device.
       for (name, mic, tried, talking) in [
-        ("mic-1", true, [], false), ("mic-2", true, [Lesson.talk], true), ("mic-3", true, [.talk, .send], true),
+        ("mic-1", true, [], false), ("mic-2", true, [Lesson.talk], false), ("mic-3", true, [.talk, .send], true),
         ("key-1", false, [], false), ("key-2", false, [.talk], true), ("key-3", false, Lesson.allCases, false),
       ] as [(String, Bool, [Lesson], Bool)] {
         let w = workspace(spanish)
         if mic { w.devices.link = .connected(epoch: 1) }
         if talking { recording(w, seconds: 3) }
         w.tried = Set(tried)
-        try save("lesson-" + name, window(LessonView(workspace: w, strings: strings, microphone: mic).padding(14).frame(width: 520)))
+        try save("lesson-" + name, window(LessonView(workspace: w, strings: strings, microphone: .constant(mic)).padding(14).frame(width: 520)))
       }
       try save("about", window(AboutView(strings).frame(width: 520, height: 480)))
 

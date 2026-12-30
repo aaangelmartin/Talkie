@@ -307,9 +307,9 @@ enum LanguageTests {
     for (said, want) in [
       ("Borra eso.", Intent.deleteLast), ("Envíalo.", .send), ("Nueva línea.", .newline),
       ("Delete that.", .deleteLast), ("Send it!", .send), ("New line", .newline),
-      ("Eh, borra eso.", .deleteLast), ("Cancela.", .discard), ("Cancela el dictado.", .discard), ("Cancel that.", .discard),
+      ("Eh, borra eso.", .deleteLast),
     ] { precondition(output(said).intent == want, said) }
-    for said in ["Borra eso de ahí.", "¿Envíalo?", "Send it to me.", "Dijo «envíalo»."] {
+    for said in ["Cancela.", "Cancela la suscripción.", "Borra eso de ahí.", "¿Envíalo?", "Send it to me.", "Dijo «envíalo»."] {
       check(text(said), said)
     }
     func select(_ said: String) -> Intent {

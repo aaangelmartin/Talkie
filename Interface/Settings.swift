@@ -298,7 +298,6 @@ struct DJISection: View {
       Listing(radius: Radius.inset) {
         Row(strings.text("dji.orange"), detail: strings.text("dji.orange.hold")) { Text(strings.text("dji.orange.does")).type(.body).soft() }
         Row(strings.text("dji.pair")) { Text(strings.text("dji.pair.does")).type(.body).soft() }
-        Row(strings.text("dji.both")) { Text(strings.text("dji.both.does")).type(.body).soft() }
       }
     }
   }

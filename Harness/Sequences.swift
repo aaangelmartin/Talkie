@@ -91,7 +91,6 @@ public enum Sequences {
                 && delivered.insert(job).inserted, "seed \(seed)")
             last = index
             total += 1
-          case .wait: continue
           case .pressReturn(let target):
             guard case .gesture(.link) = event else { fatalError() }
             precondition(target == field && machine.capture == nil && pending.isEmpty)

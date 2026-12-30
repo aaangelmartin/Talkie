@@ -21,14 +21,15 @@ Meetings are intentionally deferred. History and long audio should accommodate t
 |---|---|---|
 | Microphone | Built-in or other connected input | DJI or Mac |
 | Start and stop | Right ⌘ | Orange button or right ⌘ |
-| Stop and send | Right ⌘ + Return | Link button |
+| Send what is written | Return | Link button |
+| Stop and send at once | Right ⌘ + Return | Not on the microphone |
 | Bluetooth | Never used or requested | Only after enabling DJI in settings |
 
 | Right ⌘ gesture | Result |
 |---|---|
 | Tap | Start. Tap again to stop. Holding is just a slow tap |
 | Chord such as ⌘C or ⌘ click | Preserve shortcut and discard provisional audio |
-| Esc | Cancel. On the microphone, both buttons at once |
+| Esc | Cancel. On the microphone, link while talking |
 
 Opening the microphone on key-down protects the first word but may briefly light the microphone indicator during right ⌘C. Try an 80 ms delay if distracting.
 

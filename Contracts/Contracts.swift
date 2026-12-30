@@ -116,7 +116,7 @@ public struct Preferences: Sendable, Codable, Equatable {
 }
 public enum Intent: Sendable, Equatable {
   case text(String)
-  case deleteLast, send, newline, discard
+  case deleteLast, send, newline
   case rewrite(String)
 }
 /// One change to the text. `range` counts characters of the final text.

@@ -23,6 +23,7 @@ struct GuideView: View {
   @State var step: Int
   @State private var walkie: CGImage?
   @State private var heard = false
+  @State private var byMicrophone = false
   init(_ workspace: Workspace, _ strings: Localization, step: Int = 1, finish: @escaping () -> Void) {
     self.workspace = workspace
     self.strings = strings
@@ -52,7 +53,7 @@ struct GuideView: View {
         case 2: permissions
         case 3: hearing
         case 4: practice
-        case 5: LessonView(workspace: workspace, strings: strings)
+        case 5: LessonView(workspace: workspace, strings: strings, microphone: $byMicrophone)
         default: shortcut
         }
         Spacer(minLength: 0)
@@ -64,6 +65,7 @@ struct GuideView: View {
     .onChange(of: step, initial: true) {
       workspace.perform(.practice(step == 4 || step == 5))
       (heard, workspace.tried) = (false, [])
+      byMicrophone = linked
       // Leaving the step closes the microphone. Only the button opens it.
       if workspace.testing { workspace.perform(.test(false)) }
     }
@@ -210,7 +212,7 @@ struct GuideView: View {
       switch step {
       case 4 where workspace.practice == nil:
         Button(strings.text("skip")) { step = 5 }.buttonStyle(.quiet)
-      case 5 where workspace.tried.count < Lesson.allCases.count:
+      case 5 where !workspace.tried.isSuperset(of: LessonView.moves(microphone: byMicrophone)):
         Button(strings.text("skip")) { step = 6 }.buttonStyle(.quiet)
       case 6: Button(strings.text("guide.done"), action: finish).buttonStyle(.main).keyboardShortcut(.defaultAction)
       default: Button(strings.text("continue")) { step += 1 }.buttonStyle(.main).keyboardShortcut(.defaultAction)

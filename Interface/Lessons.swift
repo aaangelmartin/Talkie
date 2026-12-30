@@ -7,17 +7,15 @@ import SwiftUI
 struct LessonView: View {
   let workspace: Workspace
   let strings: Localization
-  @State private var microphone: Bool
-  @State private var picture = NSImage(contentsOf: Brand.resources.appendingPathComponent("mic-side.png"))
+  @Binding var microphone: Bool
+  @State private var picture = NSImage(contentsOf: Brand.resources.appendingPathComponent("walkie-side.png"))
   @Environment(\.comfort) private var comfort
-  init(workspace: Workspace, strings: Localization, microphone: Bool? = nil) {
-    self.workspace = workspace
-    self.strings = strings
-    _microphone = State(initialValue: microphone ?? Self.linked(workspace))
-  }
-  private static func linked(_ w: Workspace) -> Bool { if case .connected = w.devices.link { true } else { false } }
+  static func linked(_ w: Workspace) -> Bool { if case .connected = w.devices.link { true } else { false } }
   private var talking: Bool { workspace.capture == .recording || workspace.capture == .opening }
-  private var lesson: Lesson? { Lesson.allCases.first { !workspace.tried.contains($0) } }
+  /// From the keyboard, Return sends as always: there is nothing to learn.
+  static func moves(microphone: Bool) -> [Lesson] { microphone ? [.talk, .send, .cancel] : [.talk, .cancel] }
+  private var moves: [Lesson] { Self.moves(microphone: microphone) }
+  private var lesson: Lesson? { moves.first { !workspace.tried.contains($0) } }
   private var instruction: String {
     guard let lesson else { return "lesson.done" }
     return "lesson.\(microphone ? "mic" : "key").\(lesson.rawValue)." + (talking ? "2" : "1")
@@ -32,7 +30,7 @@ struct LessonView: View {
         Text(strings.text(lesson.map { "lesson.\($0.rawValue).detail" } ?? "lesson.done.detail")).type(.body).soft()
       }
       .padding(.horizontal, 10)
-      HStack(spacing: 8) { ForEach(Lesson.allCases, id: \.self, content: chip) }.padding(.horizontal, 10)
+      HStack(spacing: 8) { ForEach(moves, id: \.self, content: chip) }.padding(.horizontal, 10)
     }
     // Asking to press again belongs to real apps. Here the move is already learnt.
     .onChange(of: workspace.notice) { if workspace.notice == .confirm { workspace.perform(.dismissNotice) } }
@@ -65,21 +63,21 @@ struct LessonView: View {
     .clipShape(Corner(Radius.inset)).skin(.hero, Corner(Radius.inset))
   }
 
-  /// The side of the microphone. Positions are fractions of the picture.
+  /// The walkie from the side of its two buttons. Positions are fractions of the picture.
   private var side: some View {
-    let both = lesson == .cancel && talking
-    let link = lesson == .send && talking || both
-    let size: CGFloat = 340
+    // Link cancels while talking and sends once the words are written.
+    let link = lesson == .cancel ? talking : lesson == .send && !talking
+    let size: CGFloat = 292
     return ZStack(alignment: .topLeading) {
       if let picture { Image(nsImage: picture).resizable().interpolation(.high).frame(width: size, height: size) }
       if lesson != nil {
-        if !link || both { ring(CGRect(x: 0.717, y: 0.467, width: 0.135, height: 0.256), size) }
-        if link { ring(CGRect(x: 0.716, y: 0.749, width: 0.135, height: 0.194), size) }
+        if !link { ring(CGRect(x: 0.722, y: 0.630, width: 0.112, height: 0.216), size) }
+        if link { ring(CGRect(x: 0.721, y: 0.850, width: 0.112, height: 0.166), size) }
       }
     }
     .frame(width: size, height: size)
     .shadow(color: Tint.walkieShadow.color, radius: 11, x: 14, y: 14)
-    .offset(x: -138, y: -4)
+    .offset(x: -134, y: -2)
     .accessibilityHidden(true)
   }
   private func ring(_ place: CGRect, _ size: CGFloat) -> some View {
@@ -94,7 +92,6 @@ struct LessonView: View {
         key("esc", down: false)
       } else {
         key(strings.text("key.name"), down: workspace.held)
-        if lesson == .send && talking { key("↩", down: false) }
       }
     }
     // Room for the pill below.

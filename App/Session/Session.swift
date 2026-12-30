@@ -232,8 +232,6 @@ import Foundation
         if id != nil && !preferences.askFirst.contains(field.bundleID) { target.enter(field); play(.sent) }
       case .savedOnly(let id): commands[id] = nil; status("saved")
       case .confirm: status("confirm")
-      case .wait(let ms):
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.process(.tick) }
       }
     }
     if coordinator.capture != nil { status("recording") }
@@ -315,9 +313,6 @@ extension DictationSession {
     case .send:
       process(.spokenSend(id, recognizedAt: recognizedAt))
       return
-    case .discard:
-      status("ready")
-      play(.cancel)
     case .newline:
       let result = await target.paste("\n", into: field)
       guard !Task.isCancelled else { return }
