@@ -164,7 +164,6 @@ def generate():
         out.append(f"  static let {name} = {finish(rule(selector))}")
     hero = re.search(r"box-shadow:var\(--shadow-glass\);background:radial-gradient\([^\"]+?\)\)?;", onboarding)[0]
     out.append(f"  static let hero = {finish(hero)}")
-    out.append(f"  static let windowButton = {finish(re.search(r'[.]tl[{]([^}]*)[}]', onboarding)[1])}")
     item = rule(".t-item+.t-item")
     lit = split(re.search(r"box-shadow:([^;}]+)", item)[1])[0]
     out += ["}", "", "extension Tint {",
