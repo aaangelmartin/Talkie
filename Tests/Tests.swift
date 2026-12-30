@@ -7,6 +7,7 @@ import Persistence
 
 @main @MainActor enum Checks {
   static func main() async throws {
+    setbuf(stdout, nil)
     if CommandLine.arguments.last == "rewrite-bench" { return await rewriteBench() }
     if CommandLine.arguments.dropFirst().first == "--crash-stage" {
       try crashChild()
@@ -15,25 +16,40 @@ import Persistence
     if CommandLine.arguments.last == "terms" { return LanguageTests.bench(requireTerms: true) }
     if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
+      print("RUN contracts")
       try await contracts()
+      print("RUN sessionTests")
       try await sessionTests()
+      print("RUN languageSession")
       let entry = try await languageSession(speech: Voice(), store: Memory(),
         file: URL(fileURLWithPath: "/virtual/clip.pcm"), samples: 16000,
         snippets: ["plain": "Expanded text"])
       precondition(entry.text == "Expanded text" && entry.edits.first?.kind == .snippet)
+      print("RUN linkTests")
       await linkTests()
+      print("RUN CaptureTests")
       try CaptureTests.run()
+      print("RUN TriggersTests")
       try TriggersTests.run()
+      print("RUN DestinationTests")
       await DestinationTests.main()
+      print("RUN SpeechChecks")
       try await SpeechChecks.main()
+      print("RUN interfaceStateTests")
       try interfaceStateTests()
+      print("RUN persistenceTests")
       try persistenceTests()
       print("PASS contracts and SQLite")
+      print("RUN LanguageContract")
       try LanguageContract.run()
+      print("RUN LanguageTests")
       LanguageTests.run()
     }
+    print("RUN boundaries()")
     boundaries()
+    print("RUN deliveryPolicy()")
     deliveryPolicy()
+    print("RUN Sequences")
     Sequences.run()
   }
   static func contracts() async throws {

@@ -44,7 +44,7 @@ import Session
   session.process(.gesture(.toggle), at: 4500)
   editor.willPaste = { link(5000, 2) }
   let deadline = ContinuousClock.now + .seconds(3)
-  while status != "confirm" && ContinuousClock.now < deadline { await Task.yield() }
+  while status != "confirm" && ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
   precondition(status == "confirm" && editor.text == "\n\nplain")
   link(5399, 2)
   precondition(editor.physicalReturns == 2)

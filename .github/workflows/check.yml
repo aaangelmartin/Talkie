@@ -16,8 +16,11 @@ jobs:
         run: |
           set -o pipefail
           scripts/check build | tee "$RUNNER_TEMP/checks.log"
-          if grep -q '^SKIPPED language' "$RUNNER_TEMP/checks.log"; then
-            grep '^SKIPPED language' "$RUNNER_TEMP/checks.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize skipped checks
+        if: always()
+        run: |
+          if grep -q '^SKIPPED ' "$RUNNER_TEMP/checks.log"; then
+            grep '^SKIPPED ' "$RUNNER_TEMP/checks.log" >> "$GITHUB_STEP_SUMMARY"
           fi
       - run: scripts/check states
       - run: scripts/check sign

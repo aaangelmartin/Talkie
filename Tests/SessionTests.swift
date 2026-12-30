@@ -41,7 +41,7 @@ import Session
   remote.fire(.toggle)
   remote.fire(.send)
   let deadline = ContinuousClock.now + .seconds(5)
-  while editor.text != "plain\n" && ContinuousClock.now < deadline { await Task.yield() }
+  while editor.text != "plain\n" && ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
   let attempts = await voice.attempts
   let prefixes = await voice.prefixes
   precondition(cues == 1 && retries == 1 && editor.text == "plain\n")
@@ -58,7 +58,7 @@ import Session
   precondition(old.final && old.cancelID == nil)
   remote.fire(.toggle)
   session.process(.sleep)
-  while !session.active.isEmpty && ContinuousClock.now < deadline { await Task.yield() }
+  while !session.active.isEmpty && ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
   precondition(store.history().first?.audio.incomplete == true && editor.text == "dog\n")
   print("PASS v1.2 session: prefix, crash retry, durable save before paste, verified send, sleep")
 }
