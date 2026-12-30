@@ -3,20 +3,6 @@ import Contracts
 import Foundation
 import SQLite3
 
-public struct Term: Codable, Sendable, Equatable {
-  public enum Source: String, Codable, Sendable {
-    case manual, learned, imported, project, technical
-  }
-  public let word: String
-  public let source: Source
-  public let spoken: [String]
-  public init(_ word: String, source: Source, spoken: [String] = []) {
-    self.word = word
-    self.source = source
-    self.spoken = spoken
-  }
-}
-
 @MainActor public final class History: Store {
   private let db: Database
   package var connection: OpaquePointer { db.handle }
@@ -137,6 +123,19 @@ public struct Term: Codable, Sendable, Equatable {
     return (saved + learned).sorted { $0.word < $1.word }
   }
   public func vocabulary() throws -> [String] { try terms().map(\.word) }
+  public func remove(_ word: String) throws {
+    try db.transaction {
+      try db.run("DELETE FROM terms WHERE word=?", [word])
+      for undo in Learned.forgetting(word, in: try corrections()) { try apply(undo) }
+    }
+  }
+  public func clear() throws -> [UUID] {
+    let ids = try db.strings("SELECT id FROM history").compactMap(UUID.init)
+    try db.run("PRAGMA secure_delete=ON")
+    try db.run("DELETE FROM history")
+    try db.run("PRAGMA wal_checkpoint(TRUNCATE)")
+    return ids
+  }
 
   // Only inspect the dedicated recording directory. Never follow a path supplied by a database row.
   public func maintainAudio(in directory: URL, now: Date = Date(), excluding active: Set<UUID> = [])

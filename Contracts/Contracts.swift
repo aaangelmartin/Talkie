@@ -105,6 +105,8 @@ public struct Preferences: Sendable, Codable, Equatable {
   public var electron = Set<String>()
   public var excluded = Set<String>(), autoSend = Set<String>()
   public var snippets = [String: String](), styles = [String: String]()
+  /// The first-run guide has been finished or skipped.
+  public var onboarded = false
   public init() {}
 }
 public enum Intent: Sendable, Equatable {
@@ -146,6 +148,11 @@ extension TextEngine {
 }
 public struct Entry: Sendable, Codable, Equatable {
   public enum Kind: String, Codable, Sendable { case dictation, meeting }
+  /// What became of the text. Nil for entries saved before this was recorded.
+  public enum Outcome: String, Codable, Sendable {
+    case pasted, switched, blocked, cancelled, asleep, recovered
+  }
+  public var outcome: Outcome?
   public let audio: Audio
   public let original: Transcript
   public let text, app: String
@@ -157,12 +164,14 @@ public struct Entry: Sendable, Codable, Equatable {
     try self.init(c.decode(Audio.self, forKey: .audio), c.decode(Transcript.self, forKey: .original),
       c.decode(String.self, forKey: .text), c.decode(String.self, forKey: .app),
       date: c.decode(Date.self, forKey: .date), kind: c.decode(Kind.self, forKey: .kind),
-      edits: c.decodeIfPresent([Edit].self, forKey: .edits) ?? [])
+      edits: c.decodeIfPresent([Edit].self, forKey: .edits) ?? [],
+      outcome: c.decodeIfPresent(Outcome.self, forKey: .outcome))
   }
   public init(
     _ audio: Audio, _ original: Transcript, _ text: String, _ app: String, date: Date = Date(),
-    kind: Kind = .dictation, edits: [Edit] = []
+    kind: Kind = .dictation, edits: [Edit] = [], outcome: Outcome? = nil
   ) {
+    self.outcome = outcome
     self.audio = audio
     self.original = original
     self.text = text
@@ -178,8 +187,27 @@ public struct Entry: Sendable, Codable, Equatable {
   func corrections() throws -> [Correction]
   func learn(_ correction: Correction) throws
   func vocabulary() throws -> [String]
+  func terms() throws -> [Term]
+  func upsert(_ term: Term) throws
+  /// Forget a word: drop the saved term and outvote the corrections that taught it.
+  func remove(_ word: String) throws
+  /// Delete every saved dictation and return the identifiers whose audio must go too.
+  func clear() throws -> [UUID]
   func preferences() throws -> Preferences
   func update(_ preferences: Preferences) throws
+}
+public struct Term: Codable, Sendable, Equatable {
+  public enum Source: String, Codable, Sendable {
+    case manual, learned, imported, project, technical
+  }
+  public let word: String
+  public let source: Source
+  public let spoken: [String]
+  public init(_ word: String, source: Source, spoken: [String] = []) {
+    self.word = word
+    self.source = source
+    self.spoken = spoken
+  }
 }
 public protocol Rewriter: Sendable {
   func rewrite(selection: String, instruction: String) async throws -> String

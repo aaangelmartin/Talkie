@@ -18,7 +18,7 @@ import Foundation
     value.triggers = [Device("keyboard", name: "⌘", state: .selected)]
     if preferences.dji {
       value.triggers.append(Device("dji", name: "DJI Mic 3", state: .selected))
-      value.link = .searching
+      if case .connected = value.link {} else { value.link = .searching }
     }
     try? monitor.observe { [weak self] inputs in
       self?.value.microphones = inputs.map { input in
@@ -29,6 +29,7 @@ import Foundation
   }
   func languageLimited(_ limited: Bool) { value.languageLimited = limited }
   func commandReturn(_ state: CommandReturnState) { value.commandReturn = state }
+  func grants(_ grants: [Permission: Grant]) { value.grants = grants }
   func link(_ state: DJILink) { value.link = state }
   func model(_ state: ModelProgress) { value.model = state }
 }

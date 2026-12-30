@@ -12,6 +12,16 @@ cp NOTICE LICENSE "$app/Resources/"
 for locale in Interface/*.lproj; do
   if [[ -d $locale ]]; then cp -R "$locale" "$app/Resources/"; fi
 done
+# The brand type, its licence and the walkie of the welcome guide.
+cp design/fonts/RedHatDisplay-ExtraBold.woff2 design/fonts/OFL.txt design/assets/Brand/walkie.png "$app/Resources/"
+icons=$(mktemp -d)/Talkie.iconset
+mkdir "$icons"
+trap 'rm -rf "$(dirname "$icons")"' EXIT
+for size in 16 32 128 256 512; do
+  sips -z $size $size design/assets/Brand/app-icon.png --out "$icons/icon_${size}x$size.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) design/assets/Brand/app-icon.png --out "$icons/icon_${size}x$size@2x.png" >/dev/null
+done
+iconutil -c icns -o "$app/Resources/Talkie.icns" "$icons"
 write_info() {
 cat > "$1/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -32,6 +42,8 @@ plutil -lint "$1/Info.plist"
 }
 write_info "$helper" SpeechHelper .SpeechHelper 'XPC!' '<key>XPCService</key><dict><key>ServiceType</key><string>Application</string></dict>'
 write_info "$app" Talkie '' APPL '<key>LSUIElement</key><true/>
+<key>CFBundleIconFile</key><string>Talkie</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Connect to DJI Mic 3 to control dictation.</string>
 <key>NSMicrophoneUsageDescription</key><string>Record your dictation locally.</string>
 <key>NSAccessibilityUsageDescription</key><string>Detect the shortcut and paste into the focused field.</string>'
