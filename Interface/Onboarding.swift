@@ -42,8 +42,8 @@ struct GuideView: View {
           default: EmptyView()
           }
         }
-        .id(step).transition(.opacity)
-        footer
+        .id(step).transition(.turn())
+        footer.id(step == 4 || step == 5 || step == 6 ? step : 0).transition(.turn())
       }
       .padding(14).frame(maxHeight: .infinity)
     }

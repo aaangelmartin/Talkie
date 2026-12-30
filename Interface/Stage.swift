@@ -56,9 +56,17 @@ struct Stage: View {
   let strings: Localization
   @Binding var microphone: Bool
   @State private var frames = Turntable.load()
-  @State private var settled = true
+  /// The place where the walkie has finished arriving.
+  @State private var settled: Pose
   @State private var afloat = false
   @Environment(\.comfort) private var comfort
+  init(step: Int, workspace: Workspace, strings: Localization, microphone: Binding<Bool>) {
+    self.step = step
+    self.workspace = workspace
+    self.strings = strings
+    _microphone = microphone
+    _settled = State(initialValue: .at(step, microphone: microphone.wrappedValue))
+  }
   private var lessons: Lessons { Lessons(workspace, microphone: microphone) }
   private var pose: Pose { .at(step, microphone: microphone) }
 
@@ -67,17 +75,19 @@ struct Stage: View {
     Color.clear.frame(maxWidth: .infinity, minHeight: 90, maxHeight: .infinity)
       .overlay(alignment: .topLeading) { walkie(pose) }
       .overlay(alignment: pose.isRight ? .leading : .trailing) {
-        words.frame(width: 226, alignment: .leading).frame(maxHeight: .infinity)
-          .padding(pose.isRight ? .leading : .trailing, 20).padding(.vertical, 16)
-          .id(step)
-          .transition(.opacity.combined(with: .offset(x: comfort.still ? 0 : pose.isRight ? -24 : 24)))
+        // Inside a stack of its own, or the overlay would fade both texts together.
+        ZStack {
+          words.frame(width: 226, alignment: .leading).frame(maxHeight: .infinity)
+            .padding(pose.isRight ? .leading : .trailing, 20).padding(.vertical, 16)
+            .id(step)
+            .transition(.turn(comfort.still ? 0 : pose.isRight ? -28 : 28))
+        }
       }
       .clipShape(Corner(Radius.inset)).skin(.hero, Corner(Radius.inset))
-      .onChange(of: pose) { settled = false }
       .task(id: pose) {
-        guard !settled else { return }
+        guard settled != pose else { return }
         try? await Task.sleep(for: .seconds(comfort.still ? 0 : 0.6))
-        if !Task.isCancelled { withAnimation(.easeOut(duration: Time.show)) { settled = true } }
+        if !Task.isCancelled { withAnimation(.easeOut(duration: Time.show)) { settled = pose } }
       }
       .onAppear { afloat = !comfort.still }
   }
@@ -86,7 +96,9 @@ struct Stage: View {
     Figure(frames: frames, turn: pose.turn)
       .frame(width: pose.size, height: pose.size)
       .overlay(alignment: .topLeading) {
-        if step == 5, microphone, settled, lessons.current != nil { ring(pose.size) }
+        if step == 5, microphone, settled == pose, lessons.current != nil {
+          ring(pose.size).transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
       }
       .shadow(color: Tint.walkieShadow.color, radius: 14, x: pose.isRight ? -8 : 12, y: 16)
       .offset(y: afloat ? 3 : -3)
@@ -152,6 +164,14 @@ struct Stage: View {
         }
       }
       .padding(5).accessibilityHidden(true)
+  }
+}
+extension AnyTransition {
+  /// The old words leave at once and the new ones wait for the walkie to pass, so they never overlap.
+  static func turn(_ distance: CGFloat = 0) -> AnyTransition {
+    .asymmetric(
+      insertion: .opacity.combined(with: .offset(x: distance)).animation(.easeOut(duration: 0.32).delay(0.26)),
+      removal: .opacity.animation(.easeOut(duration: 0.1)))
   }
 }
 extension Animation {
