@@ -155,8 +155,6 @@ extension Finish {
     shades: [Shade(0, 0, blur: 0, spread: 1, Tint(0x0b0b0d)), Shade(0, 2, blur: 4, spread: 0, Tint(0x000000, 0.6), inset: true)])
   static let hero = Finish(tile: nil, paints: [.radial(width: 0.9, height: 1.2, x: 0.4, y: 0, [Stop(Tint(0xf4702f), .fraction(0)), Stop(Tint(0xe95211), .fraction(0.55)), Stop(Tint(0xc93f08), .fraction(1))])],
     shades: [Shade(0, 0, blur: 0, spread: 1, Tint(0x000000)), Shade(0, 1, blur: 0, spread: 1, Tint(0xffffff, 0.1))])
-  static let windowButton = Finish(tile: nil, paints: [.linear(180, [Stop(Tint(0x2a2b2e), .fraction(0)), Stop(Tint(0x1b1c1e), .fraction(1))])],
-    shades: [Shade(0, 0, blur: 0, spread: 1, Tint(0x0b0b0d)), Shade(0, 1, blur: 0, spread: 1, Tint(0xffffff, 0.14))])
 }
 
 extension Tint {

@@ -185,7 +185,7 @@
 "guide.text.1" = "Pulsa una tecla, habla y vuelve a pulsarla. Tus palabras aparecen donde está el cursor.";
 "guide.title.2" = "Dos permisos";
 "guide.text.2" = "Tu voz no sale de este Mac.";
-"guide.title.4" = "Pulsa la tecla y di algo";
+"guide.title.4" = "Pulsa la tecla y habla";
 "guide.text.4" = "Púlsala otra vez cuando acabes. Tu texto aparecerá abajo.";
 "guide.placeholder" = "Tu texto…";
 "guide.title.5" = "Cuando quieras";
@@ -195,7 +195,7 @@
 "dji.busy" = "Otra app, como MicPilot, está usando sus botones. Ciérrala.";
 "dji.taken" = "Ocupado";
 "guide.title.3" = "Tu micrófono";
-"guide.text.3" = "Di algo. Las barras deberían moverse.";
+"guide.text.3" = "Pulsa Probar y di algo. Talkie solo escucha cuando tú pulsas.";
 "guide.speak" = "Di algo";
 "guide.heard" = "Te oigo";
 "guide.detected" = "Detectado";
@@ -211,3 +211,4 @@
 "menu.close" = "Cerrar";
 "menu.minimize" = "Minimizar";
 "dji.orange.hold" = "No lo mantengas: así se apaga el micro";
+"guide.closed" = "Micrófono cerrado";

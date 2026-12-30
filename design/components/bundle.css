@@ -9,7 +9,7 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* window: cap, brow, smoked plate */
 .t-win{border-radius:var(--radius-case);background:var(--grain),linear-gradient(180deg,#5b5d63 0,#45474c 10px,var(--body) 40px,#2d2e32);box-shadow:var(--shadow-float),var(--shadow-body),0 0 0 .5px rgba(0,0,0,.6);overflow:hidden;width:100%;max-width:560px}
-.t-cap{height:44px;padding:0 16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font:600 13px/18px var(--font-ui)}.t-cap>:last-child{justify-self:end}
+.t-cap{height:40px;padding:0 16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font:600 13px/18px var(--font-ui)}.t-cap>:last-child{justify-self:end}
 .t-name{font:600 13px/18px var(--font-ui);letter-spacing:.1px}
 .in14 .t-list,.in14 .t-screen{border-radius:var(--radius-inset)}
 @supports (corner-shape:squircle){.t-pill,.t-face,.t-face .t-glass,.t-win,.t-win>.t-plate,.t-frame,.t-frame>.t-plate,.t-list,.t-screen,.t-btn,.t-field,.t-select,.t-seg,.t-seg button,.t-back span{corner-shape:superellipse(1.3)}}

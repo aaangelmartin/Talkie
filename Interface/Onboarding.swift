@@ -32,7 +32,7 @@ struct GuideView: View {
   }
   var body: some View {
     Shell {
-      WindowButtons()
+      EmptyView()
     } title: {
       Text(verbatim: "Talkie").tracking(0.1)
     } trailing: {
@@ -54,34 +54,40 @@ struct GuideView: View {
         case 4: practice
         default: shortcut
         }
-        footer.frame(maxHeight: .infinity, alignment: .bottom)
+        Spacer(minLength: 0)
+        footer
       }
-      .padding(14)
+      .padding(14).frame(maxHeight: .infinity)
     }
     .frame(width: 520)
     .onChange(of: step, initial: true) {
       workspace.perform(.practice(step == 4))
       heard = false
-      if step == 3 || workspace.testing { workspace.perform(.test(step == 3)) }
+      // Leaving the step closes the microphone. Only the button opens it.
+      if workspace.testing { workspace.perform(.test(false)) }
     }
     .onChange(of: workspace.level) { if workspace.testing, workspace.level > 0.25 { heard = true } }
   }
+  /// The picture gives way: whatever the text needs, the buttons stay inside the window.
   private var hero: some View {
-    ZStack(alignment: .bottom) {
-      if step == 1 {
-        Text(verbatim: "Talkie").type(.wordmark).foregroundStyle(Tint.glass.color)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-          .padding(.leading, 24).padding(.bottom, 20)
-      }
-      if let walkie {
-        Image(decorative: walkie, scale: 2).resizable().interpolation(.high).scaledToFit()
-          .frame(height: step == 3 ? 190 : step == 2 ? 204 : 236)
-          .shadow(color: Tint.walkieShadow.color, radius: 11, x: 14, y: 18)
-          .padding(.bottom, step == 3 ? -42 : step == 2 ? -46 : -52)
-          .offset(x: step == 1 ? 90 : 0)
+    GeometryReader { space in
+      ZStack(alignment: .bottom) {
+        Color.clear
+        if step == 1 {
+          Text(verbatim: "Talkie").type(.wordmark).foregroundStyle(Tint.glass.color)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, 24).padding(.bottom, 20)
+        }
+        if let walkie {
+          Image(decorative: walkie, scale: 2).resizable().interpolation(.high).scaledToFit()
+            .frame(height: space.size.height * 1.13)
+            .shadow(color: Tint.walkieShadow.color, radius: 11, x: 14, y: 18)
+            .padding(.bottom, -space.size.height * 0.25)
+            .offset(x: step == 1 ? 90 : 0)
+        }
       }
     }
-    .frame(maxWidth: .infinity).frame(height: step == 3 ? 160 : step == 2 ? 174 : 210, alignment: .bottom)
+    .frame(minHeight: 90, maxHeight: 210)
     .clipShape(Corner(Radius.inset))
     .skin(.hero, Corner(Radius.inset))
     .accessibilityHidden(true)
@@ -136,13 +142,18 @@ struct GuideView: View {
     HStack(spacing: 14) {
       Circle().fill((workspace.testing ? Tint.rec : .glassOff).color).frame(width: 8, height: 8)
       Meter(levels: workspace.levels, width: 150, height: 38)
-      Text(strings.text(heard ? "guide.heard" : "guide.speak")).type(.glassText)
-      Spacer(minLength: 0)
       if heard { Icon("checkmark") }
+      Text(strings.text(heard ? "guide.heard" : workspace.testing ? "guide.speak" : "guide.closed")).type(.glassText)
+      Spacer(minLength: 0)
+      Button(strings.text(workspace.testing ? "stop" : "test")) {
+        if !workspace.testing { heard = false }
+        workspace.perform(.test(!workspace.testing))
+      }
+      .buttonStyle(.rubber).disabled(workspace.devices.grants[.microphone] != .allowed)
+      .accessibilityLabel(strings.text(workspace.testing ? "test.stop" : "test.microphone"))
     }
     .padding(.horizontal, 18).padding(.vertical, 14)
     .skin(.screen, Corner(Radius.inset))
-    .accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
     Listing(radius: Radius.inset) {
       if workspace.devices.grants[.microphone] == .allowed {
         Row(
@@ -157,7 +168,7 @@ struct GuideView: View {
           ) {
             workspace.perform(.microphone($0))
             heard = false
-            for on in [false, true] { workspace.perform(.test(on)) }
+            if workspace.testing { for on in [false, true] { workspace.perform(.test(on)) } }
           }
         }
       } else {

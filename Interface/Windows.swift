@@ -2,35 +2,7 @@ import AppKit
 import Contracts
 import SwiftUI
 
-/// The dark buttons of the design. The native ones sit on top, invisible, and do the work, so
-/// clicks, shortcuts and VoiceOver stay those of macOS.
-struct WindowButtons: View {
-  /// Windows of a fixed size keep the third one dark, like macOS.
-  var zooms = false
-  @State private var hovered = false
-  @Environment(\.appearsActive) private var active
-  var body: some View {
-    HStack(spacing: 8) {
-      light("xmark", .talk)
-      light("minus", .ink)
-      light("plus", zooms ? .ink : nil)
-    }
-    .onContinuousHover { phase in if case .active = phase { hovered = true } else { hovered = false } }
-    .accessibilityHidden(true)
-  }
-  private func light(_ name: String, _ tint: Tint?) -> some View {
-    let lit = tint.flatMap { active || hovered ? $0 : nil }
-    return Color.clear.frame(width: 12, height: 12).skin(.windowButton, .capsule)
-      .overlay { if let lit { Capsule().fill(lit.color) } }
-      .overlay {
-        if hovered, tint != nil {
-          Image(systemName: name).font(.system(size: 7, weight: .bold)).foregroundStyle(Tint.glass.color.opacity(0.75))
-        }
-      }
-  }
-}
-
-/// A native titled window whose drawing is entirely the design's.
+/// A native titled window with the design's drawing and the buttons of macOS.
 final class CaseWindow: NSWindow {
   init<Content: View>(_ content: Content, size: NSSize, resizes: Bool) {
     var mask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
@@ -39,6 +11,11 @@ final class CaseWindow: NSWindow {
     isReleasedWhenClosed = false
     titlebarAppearsTransparent = true
     titleVisibility = .hidden
+    // An empty compact toolbar gives the native bar the 40 points of the cap, so macOS centres its
+    // own buttons in it.
+    toolbar = NSToolbar()
+    toolbarStyle = .unifiedCompact
+    titlebarSeparatorStyle = .none
     isOpaque = false
     backgroundColor = .clear
     // Said out loud: by default macOS lets clicks through wherever it finds a clear window thin.
@@ -53,33 +30,15 @@ final class CaseWindow: NSWindow {
     view.frame = stage.bounds
     view.autoresizingMask = [.width, .height]
     stage.addSubview(view)
-    // AppKit keeps moving the buttons of its title bar, so hide those and use its loose ones.
-    for (i, kind) in [ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
-      standardWindowButton(kind)?.isHidden = true
-      guard let button = NSWindow.standardWindowButton(kind, for: mask) else { continue }
-      // Invisible, but not zero: AppKit ignores a press on a fully transparent button.
-      button.alphaValue = 0.011
-      button.target = self
-      button.action = [#selector(performClose), #selector(performMiniaturize), #selector(performZoom)][i]
-      button.isEnabled = kind != .zoomButton || resizes
-      let half = button.frame.size
-      button.setFrameOrigin(NSPoint(
-        x: 22 + CGFloat(i) * 20 - half.width / 2, y: size.height - 22 - half.height / 2))
-      button.autoresizingMask = [.minYMargin]
-      buttons.append(button)
-      stage.addSubview(button)
-    }
     contentView = stage
     contentMinSize = size
     contentMaxSize = NSSize(width: size.width, height: resizes ? 1200 : size.height)
     setContentSize(size)
   }
-  // The standard versions press the buttons of the hidden title bar, which do nothing.
-  override func performClose(_ sender: Any?) { close() }
-  override func performMiniaturize(_ sender: Any?) { miniaturize(sender) }
-  override func performZoom(_ sender: Any?) { zoom(sender) }
   /// Native close, minimize and zoom, in that order.
-  private(set) var buttons = [NSButton]()
+  var buttons: [NSButton] {
+    [.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
+  }
   override var canBecomeKey: Bool { true }
 }
 
@@ -161,7 +120,7 @@ struct AboutView: View {
   var body: some View {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
     Shell {
-      WindowButtons()
+      EmptyView()
     } title: {
       Text(strings.text("about"))
     } trailing: {

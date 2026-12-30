@@ -105,7 +105,22 @@ import SwiftUI
   precondition(w.lamp == .off && StatusIcon.state(w) == .attention)
 
   _ = NSApplication.shared
-  // The native buttons stay exactly over the drawn ones, also after AppKit moves them.
+  // Walking through the guide never opens the microphone: only a press does.
+  for step in 1...5 {
+    let guide = Workspace()
+    guide.devices.grants = [.microphone: .allowed, .accessibility: .allowed]
+    guide.devices.model = .ready
+    var asked = [String]()
+    guide.perform = { asked.append("\($0)") }
+    let host = CaseWindow(GuideView(guide, Localization(), step: step) {}, size: NSSize(width: 520, height: 577), resizes: false)
+    host.layoutIfNeeded()
+    host.displayIfNeeded()
+    RunLoop.main.run(until: Date() + 0.05)
+    precondition(asked.contains("practice(\(step == 4))"), "Step \(step) did not appear: \(asked)")
+    precondition(!asked.contains("test(true)") && !asked.contains("talk"), "Step \(step) opened the microphone")
+    host.close()
+  }
+  // The buttons are the ones of macOS, centred in the cap at any window size.
   let window = CaseWindow(Color.clear, size: NSSize(width: 700, height: 413), resizes: true)
   func centres() -> [CGPoint] {
     window.buttons.map { button in
@@ -113,8 +128,9 @@ import SwiftUI
       return CGPoint(x: frame.midX, y: window.frame.height - frame.midY)
     }
   }
-  let expected = [22, 42, 62].map { CGPoint(x: $0, y: 22) }
-  precondition(centres() == expected, "\(centres())")
+  window.layoutIfNeeded()
+  let expected = centres()
+  precondition(expected.count == 3 && expected.allSatisfy { abs($0.y - 20) <= 1 }, "\(centres())")
   window.setContentSize(NSSize(width: 700, height: 600))
   window.layoutIfNeeded()
   window.displayIfNeeded()

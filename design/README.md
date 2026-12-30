@@ -3,7 +3,7 @@ Talkie is a small, very well-made device: a matte graphite walkie with a black s
 ## Principles
 
 1. **An object, not a toy.** Compact, matte, precise. Never retro, never a cartoon.
-2. **Red means it hears you.** `rec` is on while the microphone is open and off when it closes. Nothing else uses it.
+2. **Red means it hears you.** `rec` is on while the microphone is open and off when it closes. It only opens after a press, also when testing it. Nothing else uses it.
 3. **The screen tells the truth.** If the bars move, your voice is coming in. If it says "Pasted", it is pasted.
 4. **Out of the way.** The pill appears, informs and leaves. It never takes focus.
 5. **Light to look at, light to run.** System font, drawn shapes and motion under 0.2 s.
@@ -13,7 +13,7 @@ Talkie is a small, very well-made device: a matte graphite walkie with a black s
 Every window is built from the parts of the walkie, in this order from the outside in:
 
 1. **Body.** `body` with the grain tile and a lit top edge (`shadow-body`). It is the frame and the cap of a window.
-2. **Cap.** The top strip. Lights live in its corners, recording on the left and status on the right, with the name Talkie between them. Windows with macOS buttons put those on the left and keep only the status light. The buttons light up while the window is active, close in `talk` and the others in `ink`, and go dark when it is not.
+2. **Cap.** The top strip. Lights live in its corners, recording on the left and status on the right, with the name Talkie between them. Windows with macOS buttons put those on the left and keep only the status light. Those buttons are the ones of macOS, untouched.
 3. **Brow.** Where the cap meets the plate: a `groove` line with a light line above it that curves down at both corners. It is the signature of the front of the walkie; every window has it.
 4. **Plate.** `plate`, smoked, with the same grain. Content sits here.
 5. **Glass.** Screens set into the plate: status, fields, menus, suggestions. `glass` with `shadow-glass`.
@@ -49,7 +49,7 @@ Every window is built from the parts of the walkie, in this order from the outsi
 
 ## Voice
 
-- Short sentences that start with a verb: "Press the key and say something."
+- Short sentences that start with a verb: "Press the key and talk."
 - In the pill, three words or fewer when possible: "Listening", "One moment…", "Pasted".
 - Errors say what happened and where your text is: "Mic disconnected · saved".
 - No exclamation marks, no emoji and no radio jokes: never "over and out".

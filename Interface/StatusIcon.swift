@@ -18,17 +18,22 @@ enum StatusIcon: CaseIterable {
     case .attention: "attention"
     }
   }
+  /// The antenna goes on its own: where it sinks into the body, a single even-odd path would cut.
+  private func antenna() -> NSBezierPath {
+    let path = NSBezierPath()
+    path.move(to: NSPoint(x: 4.6, y: 9))
+    path.line(to: NSPoint(x: 4.6, y: 2.3))
+    path.appendArc(withCenter: NSPoint(x: 5.9, y: 2.3), radius: 1.3, startAngle: 180, endAngle: 0)
+    path.line(to: NSPoint(x: 7.2, y: 9))
+    path.close()
+    return path
+  }
   private func shape() -> NSBezierPath {
     let path = NSBezierPath()
     path.windingRule = .evenOdd
     func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat = 0) {
       path.append(NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r))
     }
-    path.move(to: NSPoint(x: 4.6, y: 8.5))
-    path.line(to: NSPoint(x: 4.6, y: 2.3))
-    path.appendArc(withCenter: NSPoint(x: 5.9, y: 2.3), radius: 1.3, startAngle: 180, endAngle: 0)
-    path.line(to: NSPoint(x: 7.2, y: 8.5))
-    path.close()
     box(2, 6.5, 18, 16.5, 6)
     if self == .recording {
       box(5, 10, 12, 9.5, 3)
@@ -55,6 +60,7 @@ enum StatusIcon: CaseIterable {
       fit.scale(by: scale)
       fit.concat()
       (ink?.ns ?? NSColor.labelColor).setFill()
+      self.antenna().fill()
       self.shape().fill()
       if self == .recording {
         Tint.rec.ns.setFill()

@@ -185,7 +185,7 @@
 "guide.text.1" = "Press a key, talk and press it again. Your words appear where your cursor is.";
 "guide.title.2" = "Two permissions";
 "guide.text.2" = "Your voice never leaves this Mac.";
-"guide.title.4" = "Press the key and say something";
+"guide.title.4" = "Press the key and talk";
 "guide.text.4" = "Press it again when you finish. Your text will appear below.";
 "guide.placeholder" = "Your text…";
 "guide.title.5" = "Ready when you are";
@@ -195,7 +195,7 @@
 "dji.busy" = "Another app, like MicPilot, is using its buttons. Close it.";
 "dji.taken" = "In use";
 "guide.title.3" = "Your microphone";
-"guide.text.3" = "Say something. The bars should move.";
+"guide.text.3" = "Press Test and say something. Talkie only listens after you press.";
 "guide.speak" = "Say something";
 "guide.heard" = "I hear you";
 "guide.detected" = "Detected";
@@ -211,3 +211,4 @@
 "menu.close" = "Close";
 "menu.minimize" = "Minimize";
 "dji.orange.hold" = "Don’t hold it down: that turns the mic off";
+"guide.closed" = "Microphone off";

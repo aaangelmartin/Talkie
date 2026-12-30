@@ -368,7 +368,7 @@ struct Case: View {
 
 /// Cap, brow and plate: every window is built from these.
 struct Shell<Leading: View, Title: View, Trailing: View, Content: View>: View {
-  var cap: CGFloat = 44
+  var cap: CGFloat = 40
   @ViewBuilder let leading: Leading
   @ViewBuilder let title: Title
   @ViewBuilder let trailing: Trailing

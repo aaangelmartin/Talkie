@@ -58,6 +58,6 @@ The source of truth for interface text. English first; Spanish says the same thi
 | English | Español |
 |---|---|
 | Push to type. | Pulsa. Habla. Escrito. |
-| Press the key and say something | Pulsa la tecla y di algo |
+| Press the key and talk | Pulsa la tecla y habla |
 | Press it again when you finish. Your text will appear below. | Púlsala otra vez cuando acabes. Tu texto aparecerá abajo. |
 | Skip | Saltar |

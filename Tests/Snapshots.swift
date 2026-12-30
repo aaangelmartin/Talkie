@@ -122,6 +122,16 @@ import SwiftUI
         }
       }.padding(.horizontal, 18).padding(.vertical, 9).background { Corner(10).fill(Finish.section.tint) })
 
+      try save("icons-large", margin: 0, HStack(spacing: 44) {
+        ForEach(StatusIcon.allCases, id: \.self) { icon in
+          VStack(spacing: 18) {
+            Image(nsImage: icon.image(ink: .ink)).resizable().frame(width: 120, height: 132)
+            Image(nsImage: icon.image(ink: .ink)).frame(width: 20, height: 22)
+            Text(strings.text(icon.key)).type(.body)
+          }
+        }
+      }.padding(36).background { Corner(10).fill(Finish.section.tint) })
+
       // Menu.
       func menu(_ name: String, _ change: (Workspace) -> Void) throws {
         let w = workspace(spanish)
