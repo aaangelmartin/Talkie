@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.aaangelmartin.talkie.InputBench</string>
+<key>NSMicrophoneUsageDescription</key><string>Record short microphone tests for local playback.</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Test DJI Mic 3 hardware button presses.</string>
+</dict></plist>

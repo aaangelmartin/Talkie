@@ -60,3 +60,12 @@ enum CaptureTests {
   }
 }
 #endif
+
+#if INPUT_CHECKS
+@main @MainActor enum InputChecks {
+  static func main() throws {
+    try TriggersTests.run()
+    try CaptureTests.run()
+  }
+}
+#endif
