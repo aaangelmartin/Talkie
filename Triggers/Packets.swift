@@ -10,9 +10,7 @@ package struct ButtonStream {
   private let epoch: UInt64
   private var fragment = [UInt8]()
   private var firstMS = 0
-  /// The microphone keeps its own recording, and its red light, with every press of orange.
-  package private(set) var state: Bool?
-  private var stopAsked: Int?
+  private var state: Bool?
   private var lastOrange: Int?
   private var lastLink: Int?
   private var links = [UInt16: Int]()
@@ -46,7 +44,7 @@ package struct ButtonStream {
       if backend == .ble {
         length = Int(fragment[1]) + (Int(fragment[2] & 3) << 8)
         guard fragment[2] >> 2 == 1, length >= 13,
-          Self.crc(fragment.prefix(3), 0x77, 0x8c) == fragment[3]
+          crc(fragment.prefix(3), 0x77, 0x8c) == fragment[3]
         else { resync(marker, ms); continue }
       } else {
         length = 4 + (Int(fragment[1] & 15) << 8) + Int(fragment[2])
@@ -57,7 +55,7 @@ package struct ButtonStream {
       fragment.removeAll(keepingCapacity: true)
       if backend == .ble {
         guard length == 48, p[9] == 0x5b, p[10] == 3, p[14] == 2,
-          Self.crc(p.prefix(46), 0x3692, 0x8408) == UInt16(p[46]) | UInt16(p[47]) << 8
+          crc(p.prefix(46), 0x3692, 0x8408) == UInt16(p[46]) | UInt16(p[47]) << 8
         else { continue }
         let recording = p[23] & 16 != 0
         if let state, state != recording { orange(&events) }
@@ -84,34 +82,16 @@ package struct ButtonStream {
     return events
   }
 
-  /// The recording is about to end because we asked, not because somebody pressed.
-  package mutating func expectStop(at ms: Int) { stopAsked = ms }
-  /// "Stop your own recording", as documented by DJI-Mic-Utility (nicolasmmb) for DJI Mic 2 behind a
-  /// receiver: DUML command 0x0002 with value 0, to every transmitter.
-  package static func stopRecording(sequence: UInt16, target: UInt16 = 0xffff) -> [UInt8] {
-    var frame: [UInt8] = [
-      0x55, 22, 4, 0, 2, 0x5a, UInt8(sequence & 255), UInt8(sequence >> 8), 0x40, 0x5b, 1, 2,
-      UInt8(target & 255), UInt8(target >> 8), 0, 0, 2, 0, 1, 0,
-    ]
-    frame[3] = UInt8(crc(frame.prefix(3), 0x77, 0x8c))
-    let check = crc(frame[...], 0x3692, 0x8408)
-    return frame + [UInt8(check & 255), UInt8(check >> 8)]
-  }
-
   private mutating func resync(_ marker: UInt8, _ ms: Int) {
     fragment = Array(fragment.dropFirst().drop(while: { $0 != marker }))
     if fragment.isEmpty { firstMS = ms }
   }
   private mutating func orange(_ events: inout [Gesture]) {
-    if let asked = stopAsked {
-      stopAsked = nil
-      if state == true, (0...1500).contains(firstMS - asked) { return }
-    }
     guard lastOrange.map({ firstMS - $0 >= 400 }) ?? true else { duplicates += 1; return }
     lastOrange = firstMS
     events.append(.orange(epoch: epoch, ms: firstMS))
   }
-  private static func crc(_ bytes: ArraySlice<UInt8>, _ seed: UInt16, _ polynomial: UInt16) -> UInt16 {
+  private func crc(_ bytes: ArraySlice<UInt8>, _ seed: UInt16, _ polynomial: UInt16) -> UInt16 {
     var value = seed
     for byte in bytes {
       value ^= UInt16(byte)

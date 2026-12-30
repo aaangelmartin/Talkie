@@ -357,7 +357,6 @@ private final class Application: NSApplication {
     session.sound = { [weak self] in
       if self?.preferences.sounds == true { StartCue.play($0) }
       self?.feedback.tone($0)
-      if $0 == .cancel { self?.remote.stopRecording() }
     }
     session.pending = { [weak self] in self?.keyboard.pending = $0 }
     session.level = { [weak self] in self?.workspace.level = $0 }
@@ -487,6 +486,9 @@ private final class Application: NSApplication {
       target.practised = { [weak self] in self?.workspace.practice = $0 }
       target.lost = { [weak self] in self?.feedback.focusLost() }
       keyboard.onState = { [weak self] in self?.live.commandReturn($0) }
+      remote.isHeard = { [weak self] address in
+        self?.workspace.devices.microphones.contains { DJITrigger.input($0.id, belongsTo: address) } == true
+      }
       remote.onConnection = { [weak self] connected in
         guard !connected else { return }
         if self?.preferences.dji == true { self?.live.link(.disconnected) }

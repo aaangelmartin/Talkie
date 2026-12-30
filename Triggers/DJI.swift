@@ -1,9 +1,6 @@
 import Contracts
 import CoreBluetooth
 import IOBluetooth
-import OSLog
-
-private let log = Logger(subsystem: "com.aaangelmartin.talkie", category: "microphone")
 
 @MainActor public final class DJITrigger: RemoteTrigger {
   private var transport: Connection?
@@ -25,7 +22,13 @@ private let log = Logger(subsystem: "com.aaangelmartin.talkie", category: "micro
     didSet { if blocked != oldValue { onBlocked?(blocked) } }
   }
   public private(set) var duplicates = 0
-  private var answers = 0
+  /// Whether the Mac can record from the Bluetooth device with this address. After the microphone has
+  /// been in linking mode, macOS keeps telling an app that was already open that it is not connected.
+  public var isHeard: @MainActor (String) -> Bool = { _ in false }
+  /// Audio inputs are called "EC-72-F7-00-00-00:input" and Bluetooth devices "ec-72-f7-00-00-00".
+  public nonisolated static func input(_ uid: String, belongsTo address: String) -> Bool {
+    !address.isEmpty && uid.lowercased().hasPrefix(address.lowercased() + ":")
+  }
 
   public init(backend: DJIBackend = .rfcomm) { self.backend = backend }
   public func start(_ emit: @escaping Sink<Gesture>) throws {
@@ -70,20 +73,8 @@ private let log = Logger(subsystem: "com.aaangelmartin.talkie", category: "micro
     emit?(.connected(epoch))
     if source === transport { connected = true }
   }
-  /// A cancelled dictation leaves the microphone recording on its own, with its red light on.
-  /// Under test on Mic 3: whatever it answers goes to the log, and nothing else depends on it.
-  public func stopRecording() {
-    guard connected, backend == .rfcomm, stream?.state == true else { return }
-    stream?.expectStop(at: uptimeMS)
-    answers = 12
-    transport?.send(ButtonStream.stopRecording(sequence: UInt16(truncatingIfNeeded: uptimeMS)))
-  }
   fileprivate func received(_ bytes: [UInt8], from source: Connection, at ms: Int) {
     guard source === transport, connected, var parser = stream else { return }
-    if answers > 0 {
-      answers -= 1
-      log.notice("answer \(bytes.map { String(format: "%02x", $0) }.joined(), privacy: .public)")
-    }
     let before = parser.duplicates
     let events = parser.feed(bytes, epoch: epoch, ms: ms, now: uptimeMS)
     duplicates += parser.duplicates - before
@@ -120,12 +111,19 @@ private var uptimeMS: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
       return
     }
     let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter {
-      $0.isConnected() && Self.matches($0.name)
+      Self.matches($0.name) && ($0.isConnected() || owner?.isHeard($0.addressString ?? "") == true)
     }
     if devices.isEmpty { owner?.block(self, false) }
-    guard devices.count == 1,
-      devices[0].openRFCOMMChannelAsync(&channel, withChannelID: 12, delegate: self)
-        == kIOReturnSuccess, channel != nil else { fail(); return }
+    guard devices.count == 1 else { fail(); return }
+    // Asking for a connection that already exists brings what macOS tells this app up to date.
+    if devices[0].isConnected() || devices[0].openConnection(self) != kIOReturnSuccess { openButtons(devices[0]) }
+  }
+  @objc func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+    if let device, owner != nil, channel == nil { openButtons(device) }
+  }
+  private func openButtons(_ device: IOBluetoothDevice) {
+    guard device.openRFCOMMChannelAsync(&channel, withChannelID: 12, delegate: self) == kIOReturnSuccess,
+      channel != nil else { fail(); return }
   }
   static func matches(_ name: String?) -> Bool {
     name?.lowercased().hasPrefix("dji mic 3 tx") == true
@@ -142,11 +140,6 @@ private var uptimeMS: Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
     if let peripheral { manager?.cancelPeripheralConnection(peripheral) }
     peripheral = nil
     manager = nil
-  }
-  func send(_ bytes: [UInt8]) {
-    var data = bytes
-    let status = channel?.writeSync(&data, length: UInt16(data.count)) ?? kIOReturnNotOpen
-    log.notice("asked to stop, status \(status), \(bytes.map { String(format: "%02x", $0) }.joined(), privacy: .public)")
   }
   func fail() { owner?.lost(self) }
   func ready() { timeout?.cancel(); owner?.ready(self) }
