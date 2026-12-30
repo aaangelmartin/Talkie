@@ -91,6 +91,7 @@ public actor Voice: Speech {
     guard field == current(), range == selectionRange, let r = Range(range, in: text),
       text[r].utf16.elementsEqual(selection.utf16)
     else { return .blocked }
+    last = nil
     text.replaceSubrange(r, with: replacement)
     return .verified
   }

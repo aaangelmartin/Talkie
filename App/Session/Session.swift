@@ -6,7 +6,8 @@ import Foundation
 @MainActor public final class DictationSession {
   private var preferences: Preferences
   private let rewriter: any Rewriter
-  private var commands = [UUID: (Intent, Context)]()
+  private let clock: @MainActor () -> Int
+  private var commands = [UUID: (Intent, Context, Int)]()
   private var pendingEdit: (UUID, Field, Context, String)?
   public var proposal: Sink<Proposal?> = { _ in }
   public var sound: Sink<Tone> = { _ in }
@@ -45,7 +46,8 @@ import Foundation
   }
   public init(
     _ preferences: Preferences, recorder: any InputRecorder, speech: any Speech,
-    target: any Destination, engine: any TextEngine, store: any Store, rewriter: any Rewriter = LocalRewrite()
+    target: any Destination, engine: any TextEngine, store: any Store, rewriter: any Rewriter = LocalRewrite(),
+    clock: @escaping @MainActor () -> Int = { Int(ProcessInfo.processInfo.systemUptime * 1000) }
   ) {
     self.preferences = preferences
     self.recorder = recorder
@@ -54,6 +56,7 @@ import Foundation
     self.engine = engine
     self.store = store
     self.rewriter = rewriter
+    self.clock = clock
     coordinator = Coordinator(preferences)
     recorder.microphoneUID = preferences.microphone
     target.configure(excluded: preferences.excluded, electron: preferences.electron)
@@ -92,7 +95,7 @@ import Foundation
     }
   }
   public func process(_ event: Event, at time: Int? = nil) {
-    let now = time ?? Int(ProcessInfo.processInfo.systemUptime * 1000)
+    let now = time ?? clock()
     if let edit = pendingEdit {
       switch event {
       case .gesture(.cancel), .sleep:
@@ -198,8 +201,8 @@ import Foundation
             process(.pasted(id, .blocked))
             return
           }
-          if let (intent, context) = commands.removeValue(forKey: id) {
-            await command(intent, context, id, field)
+          if let (intent, context, recognizedAt) = commands.removeValue(forKey: id) {
+            await command(intent, context, id, field, recognizedAt)
             return
           }
           let result = await target.paste(text, into: field)
@@ -277,7 +280,7 @@ import Foundation
           process(.recognized(id, nil))
         } else {
           // Keep the command in delivery order, without pasting the spoken instruction.
-          commands[id] = (intent, context)
+          commands[id] = (intent, context, clock())
           process(.recognized(id, entry.original.plain))
         }
       } catch {
@@ -291,7 +294,7 @@ import Foundation
 }
 
 extension DictationSession {
-  private func command(_ intent: Intent, _ context: Context, _ id: UUID, _ field: Field) async {
+  private func command(_ intent: Intent, _ context: Context, _ id: UUID, _ field: Field, _ recognizedAt: Int) async {
     guard !Task.isCancelled, target.current() == field, coordinator.queue.first?.field == field,
       coordinator.queue.first?.incomplete == false else {
       process(.commandFinished(id))
@@ -302,10 +305,8 @@ extension DictationSession {
       if target.deleteLast(in: field) { status("deleted"); play(.done) }
       else { status("deleteUnavailable"); play(.error) }
     case .send:
-      if coordinator.capture == nil && coordinator.queue.count == 1 {
-        target.pressReturn(in: field)
-        play(.sent)
-      } else { status("saved") }
+      process(.spokenSend(id, recognizedAt: recognizedAt))
+      return
     case .newline:
       let result = await target.paste("\n", into: field)
       guard !Task.isCancelled else { return }

@@ -144,6 +144,8 @@ struct Offer {
         unresolved = nil
         restore?()
         guard current() == field, !Task.isCancelled else { return .blocked }
+        // A rewrite is never a dictation receipt for a later delete or automatic Return.
+        if original != nil { return .verified }
         receipt = (
           field, expected, NSRange(location: before.selection.location, length: text.utf16.count)
         )

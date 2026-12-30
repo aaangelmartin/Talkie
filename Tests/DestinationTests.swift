@@ -206,6 +206,12 @@
       let empty = FakeTree()
       let whitespace = await empty.paste("  \n")
       precondition(whitespace == .blocked && empty.keys.isEmpty)
+      let accepted = FakeTree()
+      let applied = await accepted.destination.replace(
+        "dog", into: accepted.field, selection: "cat", range: NSRange(location: 3, length: 3))
+      precondition(applied == .verified && !accepted.destination.deleteLast(in: accepted.field))
+      accepted.destination.enter(accepted.field)
+      precondition(accepted.keys == [9] && accepted.value.value == "🌊 dog cat")
       let rewrite = FakeTree()
       for (word, start) in [("car", 3), ("cat", 7)] {
         let result = await rewrite.destination.replace(

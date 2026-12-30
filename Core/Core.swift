@@ -8,6 +8,7 @@ public enum Event: Sendable {
   case recognized(UUID, String?)
   case pasted(UUID, Paste)
   case commandFinished(UUID)
+  case spokenSend(UUID, recognizedAt: Int)
   case remoteDisconnected
   case lostFocus, sleep
   case interrupted(UUID)
@@ -115,6 +116,18 @@ public struct Coordinator: Sendable {
       } else {
         queue.remove(at: i)
       }
+    case .spokenSend(let id, let time):
+      guard let job = queue.first, job.id == id, job.pasting else { break }
+      queue.removeFirst()
+      guard let field, job.field == field, !job.incomplete, (0..<1000).contains(now - time),
+        lastLink.map({ time - $0 >= 400 || job.send }) ?? true,
+        capture.map({ $0.field == field }) ?? true,
+        queue.last.map({ $0.field == field }) ?? true else {
+        effects.append(.savedOnly(id))
+        break
+      }
+      lastLink = time
+      send(field, idle: true, &effects)
     case .commandFinished(let id):
       guard queue.first?.id == id, queue.first?.pasting == true else { break }
       queue.removeFirst()

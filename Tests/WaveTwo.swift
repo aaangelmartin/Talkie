@@ -30,11 +30,30 @@ import Session
   cancelled.cancel()
   do { _ = try await cancelled.value; fatalError() } catch is CancellationError {}
 
+  let liveField = Field(42, UUID(), "notes")
+  for age in [0, 1000] {
+    var state = Coordinator()
+    let id = UUID()
+    @discardableResult func issue(_ event: Event) -> [Effect] {
+      state.handle(event, at: 1000, field: liveField, nextID: id)
+    }
+    issue(.gesture(.toggle))
+    issue(.gesture(.toggle))
+    issue(.closed(id, Audio(id, URL(fileURLWithPath: "/virtual/clip"), 10)))
+    issue(.recognized(id, "send it"))
+    let outcome = issue(.spokenSend(id, recognizedAt: 1000 - age))
+    if age == 0 {
+      guard case .pressReturn(liveField)? = outcome.first else { fatalError() }
+    } else {
+      guard case .savedOnly(id)? = outcome.first else { fatalError() }
+    }
+    precondition(issue(.spokenSend(id, recognizedAt: 1000)).isEmpty)
+  }
   let voice = Voice(), editor = Editor(), memory = Memory()
   let field = Field(42, UUID(), "notes")
   editor.field = field
   let session = DictationSession(Preferences(), recorder: Microphone(), speech: voice,
-    target: editor, engine: Engine(), store: memory, rewriter: Echo())
+    target: editor, engine: Engine(), store: memory, rewriter: Echo(), clock: { 0 })
   var count = 0, proposal: Proposal?, status = "", tones = [Tone]()
   session.queued = { count = $0 }
   session.proposal = { proposal = $0 }
