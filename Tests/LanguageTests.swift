@@ -4,17 +4,31 @@ import Language
 
 /// Text rules: exact cases, properties and the regression bench.
 enum LanguageTests {
-  static let engine = Engine()
+  /// `TALKIE_NO_WORDS=1` pretends that macOS has no word lists.
+  static let lexicon =
+    ProcessInfo.processInfo.environment["TALKIE_NO_WORDS"] == nil
+    ? Lexicon.system : Lexicon(spanish: nil, english: nil)
+  static let engine = Engine(lexicon: lexicon)
   static let coding = "com.microsoft.VSCode"
 
   static func run() {
-    guard Lexicon.system.ready else {
-      print("SKIP language: this macOS has no Spanish word list")
+    missingWords()
+    guard engine.status == .ready else {
+      let environment = ProcessInfo.processInfo.environment
+      let reason = "language rules and bench not run, macOS word lists: \(engine.status)"
+      guard environment["CI"] == "true" else {
+        print("FAIL \(reason)")
+        exit(1)
+      }
+      // GitHub shows this line on the summary of the run.
+      print("::warning title=Language checks SKIPPED::\(reason)")
+      print("SKIPPED \(reason)")
       return
     }
     fusion()
     corrector()
     cleanup()
+    tools()
     commands()
     selection()
     learning()
@@ -80,9 +94,6 @@ enum LanguageTests {
     check(text("", "merge", words: w), "")
     // Only listed words, and only over words that are not valid.
     check(text("El merch está listo.", "El merge está listo.", words: []), "El merch está listo.")
-    check(
-      text("Ejecuta git merch main.", "Ejecuta git merge main.", words: w),
-      "Ejecuta git merch main.")
     check(text("Los comits de ayer.", "Los commit de ayer.", words: w), "Los commit de ayer.")
     check(text("Los commits de ayer.", "Los commit de ayer.", words: w), "Los commits de ayer.")
     // Literal mode still fuses, and nothing else.
@@ -176,6 +187,119 @@ enum LanguageTests {
       text("Usa la función get user.") { context, _ in context.project = ["getUser", "get_user"] },
       "Usa la función get user.")
     finish("cleanup")
+  }
+
+  /// Without word lists the app must say so and touch as little as possible.
+  static func missingWords() {
+    let yes: @Sendable (String) -> Bool = { _ in true }
+    for (es, en) in [(false, false), (true, false), (false, true)] {
+      let lexicon = Lexicon(spanish: es ? yes : nil, english: en ? yes : nil)
+      let limited = Engine(lexicon: lexicon)
+      precondition(limited.status == .missing(spanish: !es, english: !en))
+      for same in ["Haz un comit.", "El Inter ganó.", "Lanza git merch main."] {
+        check(text(same, words: LanguageBench.tuningTerms, engine: limited), same)
+      }
+      check(
+        text("Haz un comit.", "Haz un commit.", words: ["commit"], engine: limited), "Haz un comit."
+      )
+      // Two transcripts and a known action are enough even without lists.
+      check(
+        text("Lanza git merch main.", "Lanza git merge main.", engine: limited),
+        "Lanza git merge main.")
+    }
+    precondition(Lexicon.load().status == Lexicon.system.status)
+    finish("missing word lists")
+  }
+
+  static func tools() {
+    let w = LanguageBench.tuningTerms
+    // Repaired: the action of a known tool, with or without the second transcript.
+    for (said, biased, want) in [
+      ("Ejecuta git merch main.", nil, "Ejecuta git merge main."),
+      ("Git merch main.", nil, "Git merge main."),
+      ("Ejecuta git merch main.", "Ejecuta git merge main.", "Ejecuta git merge main."),
+      ("Haz git comit y git puch.", nil, "Haz git commit y git push."),
+      ("No hagas git merch todavía.", "Haz git merge todavía.", "No hagas git merge todavía."),
+      ("Lanza git ribeis main.", nil, "Lanza git rebase main."),
+      ("Lanza npm tesst y luego swift bild.", nil, "Lanza npm test y luego swift build."),
+      (
+        "Run git merch feature and docker bild.", "Run git merge feature and docker build.",
+        "Run git merge feature and docker build."
+      ),
+      ("Lanza brew updeit ya.", nil, "Lanza brew update ya."),
+      ("Lanza git comet ahora.", "Lanza git commit ahora.", "Lanza git commit ahora."),
+      ("Lanza git merch merch.", nil, "Lanza git merge merch."),
+    ] as [(String, String?, String)] { check(text(said, biased, words: w), want) }
+    // A tool without a list needs a listed word and both transcripts.
+    check(
+      text("Usa kubectl aplai ya.", "Usa kubectl apply ya.", words: ["apply"]),
+      "Usa kubectl apply ya.")
+    check(text("Usa kubectl aplai ya.", words: ["apply"]), "Usa kubectl aplai ya.")
+    check(text("Usa kubectl aplai ya.", "Usa kubectl apply ya."), "Usa kubectl aplai ya.")
+    // Left alone, whatever the second transcript says.
+    for (said, biased) in [
+      ("Lanza git checkout merch.", "Lanza git checkout merge."),
+      ("Lanza git push origin comit.", "Lanza git push origin commit."),
+      ("Haz git merge de la rama merch.", "Haz git merge de la rama merge."),
+      ("Lanza git add ridmi.", "Lanza git add README."),
+      ("Lanza npm run bild.", "Lanza npm run build."),
+      ("Lanza git --merch main.", "Lanza git --merge main."),
+      ("Lanza git ./merch main.", "Lanza git merge main."),
+      ("Lanza git merch2 main.", "Lanza git merge main."),
+      ("Escribe \"git merch\" tal cual.", "Escribe \"git merge\" tal cual."),
+      ("Lanza git comit --amend -m merch.", nil),
+      ("Lanza git puch --force.", "Lanza git push --force."),
+      ("Lanza git puch force main.", "Lanza git push force main."),
+      ("Lanza git resét --hard main.", "Lanza git reset --hard main."),
+      ("Lanza rm merch.", "Lanza rm merge."),
+      ("Lanza rm -rf bild y git merch.", "Lanza rm -rf build y git merge."),
+      ("Lanza docker sistem prune.", "Lanza docker system prune."),
+      ("Lanza npm uninstal jq.", "Lanza npm uninstall jq."),
+      // As close to the listed "merge" as to "search".
+      ("Lanza brew serch jq.", nil),
+      // It also sounds like "uninstall".
+      ("Lanza npm instal jq.", "Lanza npm install jq."),
+      ("Lanza npm publis ya.", "Lanza npm publish ya."),
+      // Two actions sound close, or the second transcript heard another one.
+      ("Lanza git puss main.", "Lanza git push main."),
+      ("Lanza git merch main.", "Lanza git fetch main."),
+      // Valid words, forms and prose about the tool, without a second opinion.
+      ("Lanza git comet ahora.", nil), ("Lanza npm star ahora.", nil),
+      ("Mira los git commits de ayer.", nil),
+      ("Con git como base vamos bien.", "Con git commit base vamos bien."),
+      ("Usamos git para todo.", "Usamos git pull todo."),
+      ("I think git is great.", "I think git init great."),
+      ("Swift es rápido.", "Swift test rápido."),
+      ("Prefiero docker porque pesa poco.", "Prefiero docker push pesa poco."),
+      ("Lanza git ridmi.", "Lanza git README."),
+    ] as [(String, String?)] {
+      let want =
+        said == "Lanza git comit --amend -m merch." ? "Lanza git commit --amend -m merch." : said
+      check(text(said, biased, words: w), want)
+    }
+    // Literal mode needs the second transcript.
+    check(text("Lanza git merch main.", words: w) { $1.literal = true }, "Lanza git merch main.")
+    check(
+      text("Lanza git merch main.", "Lanza git merge main.", words: w) { $1.literal = true },
+      "Lanza git merge main.")
+    // Properties: after the action nothing changes; with a destructive word nothing changes at all.
+    let tails = [
+      "merch", "--comit", "src/comit.swift", "origin comit", "-m merch", "v2.0 merch", "30",
+    ]
+    let heard = ["merch", "comit", "puch", "ribeis", "staX", "pul", "clon", "fech"]
+    for action in heard {
+      for tail in tails {
+        for biased in [nil, "Lanza git merge commit.", "Lanza git commit merge."] as [String?] {
+          let got = text("Lanza git \(action) \(tail).", biased, words: w)
+          precondition(got.hasPrefix("Lanza git ") && got.hasSuffix(" \(tail)."), got)
+        }
+      }
+      for danger in ["--force", "--hard", "reset", "-D merch", "force", "delete", "drop", "rm"] {
+        let said = "Lanza git \(action) \(danger)."
+        check(text(said, "Lanza git merge \(danger).", words: w), said)
+      }
+    }
+    finish("commands of known tools")
   }
 
   static func commands() {
