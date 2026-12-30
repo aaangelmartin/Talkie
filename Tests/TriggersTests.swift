@@ -46,6 +46,9 @@ import Triggers
     precondition(feed(Array(rec.dropFirst(20)) + rec, 4) == [.orange(epoch: 2, ms: 3)])
     precondition(feed(idle, 403) == [.orange(epoch: 2, ms: 403)])
 
+    precondition(feed(Array(rec.prefix(20)), 450).isEmpty)
+    precondition(feed(rec, 900) == [.orange(epoch: 2, ms: 900)])
+
     // Constructed from the MicPilot channel 12 layout.
     stream = ButtonStream(.rfcomm, epoch: 2)
     let link = hex("aa 40 0a 01 80 07 07 34 19 12 0f 01 01 a5")

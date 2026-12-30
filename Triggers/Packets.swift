@@ -32,6 +32,13 @@ package struct ButtonStream {
         firstMS = ms
       }
       fragment.append(byte)
+      // A truncated notification can be followed by a fresh full header.
+      // Keep the new frame even when it arrived across two callbacks.
+      if backend == .ble, fragment.count > 4,
+         fragment.suffix(4).elementsEqual([0x55, 0x30, 0x04, 0x97]) {
+        fragment = Array(fragment.suffix(4))
+        firstMS = ms
+      }
       guard fragment.count >= 4 else { continue }
       let length: Int
       if backend == .ble {
@@ -41,7 +48,7 @@ package struct ButtonStream {
         else { resync(marker, ms); continue }
       } else {
         length = 4 + (Int(fragment[1] & 15) << 8) + Int(fragment[2])
-        guard fragment[1] & 0xf0 == 0x40 else { resync(marker, ms); continue }
+        guard fragment[1] & 0xf0 == 0x40, length >= 5 else { resync(marker, ms); continue }
       }
       guard fragment.count == length else { continue }
       let p = fragment
