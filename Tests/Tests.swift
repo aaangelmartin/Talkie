@@ -7,6 +7,7 @@ import Persistence
 
 @main @MainActor enum Checks {
   static func main() async throws {
+    if CommandLine.arguments.last == "rewrite-bench" { return await rewriteBench() }
     if CommandLine.arguments.dropFirst().first == "--crash-stage" {
       try crashChild()
       exit(99)

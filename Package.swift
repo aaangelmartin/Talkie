@@ -29,7 +29,7 @@ let package = Package(
       name: "Checks",
       dependencies: [
         "Harness", "Contracts", "Persistence", "Core", "Language", "Interface", "Capture",
-        "Triggers", "Destination", "SpeechEngine", "Session",
+        "Triggers", "Destination", "SpeechEngine", "Session", "Rewrite",
       ],
       path: "Tests",
       swiftSettings: [
