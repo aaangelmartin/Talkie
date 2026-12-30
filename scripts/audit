@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Offline repository checks. Never print matched private content."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+def strings():
+    def catalog(locale):
+        result = {}
+        for file in Path("Interface", locale + ".lproj").glob("*.strings"):
+            data = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(file)])
+            entries = json.loads(data)
+            if not entries or any(not isinstance(v, str) or not v.strip() for v in entries.values()):
+                sys.exit(f"Empty translations in {file}")
+            result[file.name] = set(entries)
+        return result
+
+    english, spanish = catalog("en"), catalog("es")
+    if not {"InfoPlist.strings", "Localizable.strings"} <= set(english) or english != spanish:
+        for table in set(english) | set(spanish):
+            missing = english.get(table, set()) ^ spanish.get(table, set())
+            if missing:
+                print(f"{table}: mismatched keys {sorted(missing)}")
+        sys.exit("Translation tables must match")
+    required = {"language.en", "language.es", "language.system"}
+    for folder in ("Interface", "App"):
+        for file in Path(folder).rglob("*.swift"):
+            required.update(re.findall(r'(?:strings\.text|(?:menu\.)?show)\("([^"]+)"\)', file.read_text()))
+    missing = required - english["Localizable.strings"]
+    if missing:
+        sys.exit(f"Missing keys: {sorted(missing)}")
+    print("PASS English and Spanish string tables")
+
+def privacy():
+    # Include newly created source files, even before staging. Ignored build output is local.
+    raw = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+    names = re.compile(r'\.(?:wav|aif{1,2}|aiff|m4a|mp[34]|mov|caf|opus|ogg|flac|aac|pcm|raw|srt|vtt|key|p12|pfx|pem|cer|der|sqlite.*|db|log)$|(?:^|/)(?:\.env|id_rsa|id_ed25519)|(?:^|[._/-])(?:transcri(?:pt|ption)s?(?:[._/-]|$))|\.ml(?:modelc|package)/', re.I)
+    sensitive = re.compile(rb'/(?:Users|home)/[^/\s]+/|/(?:private/)?tmp/claude-\d+|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|(?:gh[pousr]_|sk-)[a-zA-Z0-9_-]{24,}|"(?:transcript|transcription)"\s*:\s*"[^"]+"')
+    count = 0
+    paths = {Path(name.decode()) for name in raw.split(b"\0") if name}
+    for directory, folders, files in os.walk("."):
+        folders[:] = [f for f in folders if f not in {".git", ".build", ".swiftpm", "DerivedData"}]
+        paths.update(Path(directory, f) for f in files if f != ".DS_Store")
+    for path in paths:
+        if path.is_symlink():
+            sys.exit("Unexpected symlink in source tree")
+        if not path.is_file():
+            continue
+        if path.stat().st_size > 8 * 1024 * 1024:
+            count += 1
+            continue
+        data = path.read_bytes()
+        if names.search(str(path)) or sensitive.search(data) or b"\0" in data or data.startswith((b"RIFF", b"fLaC", b"OggS", b"caff", b"ID3")):
+            count += 1
+    if count:
+        sys.exit(f"Privacy review required for {count} files. Check names, binary content, secrets and local paths.")
+    print("PASS source tree privacy patterns")
+
+{"privacy": privacy, "strings": strings}[sys.argv[1]]()

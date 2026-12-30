@@ -9,6 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
+      - run: scripts/check privacy
+      - run: scripts/check strings
       - run: scripts/check build
       - run: scripts/check states
       - run: scripts/check sign

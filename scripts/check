@@ -6,6 +6,11 @@ case "${1:-all}" in
   build) scripts/build; scripts/test; scripts/bundle --built ;;
   sign) codesign --verify --deep --strict --verbose=2 .build/Talkie.app
         codesign -dv .build/Talkie.app 2>&1 | grep -E 'Authority|Signature|Identifier' ;;
-  all) scripts/check build; scripts/check sign ;;
-  *) echo "usage: scripts/check [build|states|sign]" >&2; exit 64 ;;
+  privacy|strings) scripts/audit "$1" ;;
+  release)
+    scripts/check all
+    echo "Release blocked pending stable signing, hardware, safety, quality and performance gates." >&2
+    exit 1 ;;
+  all) scripts/check privacy; scripts/check strings; scripts/check build; scripts/check sign ;;
+  *) echo "usage: scripts/check [build|states|sign|privacy|strings|release]" >&2; exit 64 ;;
 esac
