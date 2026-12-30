@@ -307,7 +307,7 @@ enum LanguageTests {
     for (said, want) in [
       ("Borra eso.", Intent.deleteLast), ("Envíalo.", .send), ("Nueva línea.", .newline),
       ("Delete that.", .deleteLast), ("Send it!", .send), ("New line", .newline),
-      ("Eh, borra eso.", .deleteLast),
+      ("Eh, borra eso.", .deleteLast), ("Cancela.", .discard), ("Cancela el dictado.", .discard), ("Cancel that.", .discard),
     ] { precondition(output(said).intent == want, said) }
     for said in ["Borra eso de ahí.", "¿Envíalo?", "Send it to me.", "Dijo «envíalo»."] {
       check(text(said), said)

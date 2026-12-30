@@ -8,8 +8,8 @@ enum Command {
     "envialo": .send, "envialo ya": .send, "enviar mensaje": .send, "envia el mensaje": .send,
     "send it": .send, "send that": .send, "send the message": .send,
     "cancela": .discard, "cancelar": .discard, "cancelalo": .discard, "cancela el dictado": .discard,
-    "cancela eso": .discard, "olvidalo": .discard, "dejalo": .discard,
-    "cancel": .discard, "cancel that": .discard, "never mind": .discard, "forget it": .discard,
+    "cancela eso": .discard,
+    "cancel": .discard, "cancel that": .discard,
     "nueva linea": .newline, "salto de linea": .newline, "new line": .newline, "newline": .newline,
   ]
   private static func phrase(_ draft: Draft) -> String {
