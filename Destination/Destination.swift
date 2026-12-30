@@ -1,125 +1,177 @@
-import AppKit
-import ApplicationServices
-import Carbon.HIToolbox
 import Contracts
-import Synchronization
+import Foundation
 
-// A read is only a signal to release the queue. It cannot prove insertion.
-private final class ClipboardText: NSObject, NSPasteboardItemDataProvider, Sendable {
-  let text: String
-  let read = Mutex(false)
-  init(_ text: String) { self.text = text }
-  func pasteboard(
-    _ pasteboard: NSPasteboard?, item: NSPasteboardItem,
-    provideDataForType type: NSPasteboard.PasteboardType
-  ) {
-    if item.setString(text, forType: type) { read.withLock { $0 = true } }
+struct EditorState: Equatable {
+  let value: String
+  let selection: NSRange
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.selection == rhs.selection && lhs.value.utf16.elementsEqual(rhs.value.utf16)
+  }
+
+  func replacing(with text: String) -> Self? {
+    guard Range(selection, in: value) != nil else { return nil }
+    return Self(
+      value: (value as NSString).replacingCharacters(in: selection, with: text),
+      selection: NSRange(location: selection.location + text.utf16.count, length: 0))
   }
 }
 
+@MainActor protocol EditorAccess: AnyObject {
+  var changed: Sink<Void>? { get set }
+  func current() -> Field?
+  func state(_ field: Field) -> EditorState?
+  func context(_ field: Field) async -> Context
+  func post(_ key: UInt16, to field: Field) -> Bool
+}
+
+@MainActor protocol Clipboard: AnyObject {
+  var count: Int { get }
+  func save() throws -> (@MainActor () -> Void)?
+  func offer(_ text: String, rollback: (@MainActor () -> Void)?) -> Offer?
+}
+
+struct Offer {
+  let count: Int
+  let read: () -> Bool
+}
+
 @MainActor public final class FocusedDestination: Contracts.Destination {
-  private var element: AXUIElement?
-  private var field: Field?
-  private var observer: AXObserver?
+  private let editor: any EditorAccess
+  private let board: any Clipboard
   private var change: Sink<Void>?
-  private var activation: NSObjectProtocol?
-  public init() {}
-  public func observe(_ change: @escaping Sink<Void>) {
-    self.change = change
-    let center = NSWorkspace.shared.notificationCenter
-    if let activation { center.removeObserver(activation) }
-    activation = center.addObserver(
-      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.invalidate() }
+  private var busy = false
+  private var unresolved: Int?
+  private var receipt: (field: Field, state: EditorState, range: NSRange)?
+  private var expiration: Task<Void, Never>?
+  private var watch: CorrectionWatch?
+  private let timeout: Duration
+
+  public convenience init(excluded: Set<String> = [], electron: Set<String> = []) {
+    self.init(
+      editor: SystemEditor(excluded: excluded, electron: electron), board: SystemClipboard())
+  }
+
+  init(editor: any EditorAccess, board: any Clipboard, timeout: Duration = .seconds(1)) {
+    self.editor = editor
+    self.board = board
+    self.timeout = timeout
+    editor.changed = { [weak self] _ in
+      self?.reset()
+      self?.change?(())
     }
   }
-  private func invalidate() {
-    element = nil
-    field = nil
-    if let observer {
-      CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-    }
-    observer = nil
-    change?(())
+
+  public func configure(excluded: Set<String>, electron: Set<String>) {
+    (editor as? SystemEditor)?.configure(excluded: excluded, electron: electron)
   }
-  private func attribute(_ name: String, _ source: AXUIElement) -> CFTypeRef? {
-    var value: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(source, name as CFString, &value) == .success else {
-      return nil
-    }
-    return value
+
+  private func reset() {
+    expiration?.cancel()
+    expiration = nil
+    receipt = nil
+    watch?.stop()
+    watch = nil
   }
-  public func current() -> Field? {
-    guard AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
-      let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier
-    else { return nil }
-    let pid = app.processIdentifier
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.04)
-    guard let value = attribute(kAXFocusedUIElementAttribute, root),
-      CFGetTypeID(value) == AXUIElementGetTypeID()
-    else { return nil }
-    let focused = value as! AXUIElement
-    guard let role = attribute(kAXRoleAttribute, focused) as? String,
-      [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole].contains(role),
-      attribute(kAXSubroleAttribute, focused) as? String != kAXSecureTextFieldSubrole
-    else { return nil }
-    if let field, field.pid == pid, let element, CFEqual(element, focused) { return field }
-    if field != nil { invalidate() }
-    var watcher: AXObserver?
-    guard
-      AXObserverCreate(
-        pid,
-        { _, _, _, info in
-          let owner = Unmanaged<FocusedDestination>.fromOpaque(info!).takeUnretainedValue()
-          MainActor.assumeIsolated { owner.invalidate() }
-        }, &watcher) == .success, let watcher,
-      AXObserverAddNotification(
-        watcher, root, kAXFocusedUIElementChangedNotification as CFString,
-        Unmanaged.passUnretained(self).toOpaque()) == .success
-    else { return nil }
-    observer = watcher
-    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(watcher), .commonModes)
-    element = focused
-    field = Field(pid, UUID(), bundle)
-    return field
-  }
-  public func context(_ field: Field) async -> Context { Context() }
-  public func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>) {}
-  private var previous: (ClipboardText, Int)?
+
+  public func observe(_ change: @escaping Sink<Void>) { self.change = change }
+  public func current() -> Field? { editor.current() }
+  public func context(_ field: Field) async -> Context { await editor.context(field) }
+
   public func paste(_ text: String, into field: Field) async -> Paste {
-    guard !Task.isCancelled, !text.isEmpty, current() == field else { return .blocked }
-    let board = NSPasteboard.general
-    if let (prior, count) = previous, count == board.changeCount, !prior.read.withLock({ $0 }) {
+    await deliver(text, into: field, replacing: nil)
+  }
+
+  // The host must retain the original UTF-16 range and complete text with the proposal.
+  public func replace(_ text: String, into field: Field, selection: String, range: NSRange) async
+    -> Paste
+  {
+    await deliver(text, into: field, replacing: (selection, range))
+  }
+
+  private func deliver(
+    _ text: String, into field: Field, replacing original: (String, NSRange)?
+  ) async -> Paste {
+    // Core serializes deliveries. Never let a reentrant caller steal an outstanding offer.
+    guard !busy else { return .blocked }
+    busy = true
+    defer { busy = false }
+    reset()
+    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      !Task.isCancelled, current() == field, board.count != unresolved
+    else { return .blocked }
+    let initial = board.count
+    let restore: (@MainActor () -> Void)?
+    do { restore = try board.save() } catch { return .blocked }
+    guard board.count == initial, current() == field else { return .blocked }
+    let before = editor.state(field)
+    if let (selection, range) = original {
+      guard let before, before.selection == range, range.length > 0,
+        let indices = Range(range, in: before.value),
+        before.value[indices].utf16.elementsEqual(selection.utf16)
+      else { return .blocked }
+    }
+    let expected = before?.replacing(with: text)
+    guard current() == field, board.count == initial, !Task.isCancelled,
+      let offer = board.offer(text, rollback: restore)
+    else { return .blocked }
+    guard editor.state(field) == before, current() == field, !Task.isCancelled,
+      board.count == offer.count, editor.post(9, to: field)
+    else {
+      // Nothing was dispatched. Roll back our own unpublished transaction.
+      if board.count == offer.count { restore?() }
       return .blocked
     }
-    let provider = ClipboardText(text)
-    let item = NSPasteboardItem()
-    guard item.setDataProvider(provider, forTypes: [.string]) else { return .blocked }
-    board.clearContents()
-    guard board.writeObjects([item]), post(9, .maskCommand, field) else { return .blocked }
-    let count = board.changeCount
-    previous = (provider, count)
-    let deadline = ContinuousClock.now + .seconds(1)
-    while !provider.read.withLock({ $0 }) && board.changeCount == count
-      && ContinuousClock.now < deadline
-    {
-      if Task.isCancelled { return .blocked }
+
+    // A provider callback has no reader PID. A clipboard manager can be first.
+    // Keep an ambiguous offer in place until the clipboard changes externally.
+    unresolved = offer.count
+    let deadline = ContinuousClock.now + timeout
+    repeat {
+      guard !Task.isCancelled, current() == field else { return .blocked }
+      guard board.count == offer.count else { return .unverified }
+      if offer.read(), let expected, let before, expected != before,
+        !expected.value.utf16.elementsEqual(before.value.utf16),
+        editor.state(field) == expected, current() == field, board.count == offer.count
+      {
+        // Let queued focus/lock notifications invalidate the token before granting Return.
+        await Task.yield()
+        guard !Task.isCancelled, current() == field else { return .blocked }
+        guard board.count == offer.count, editor.state(field) == expected,
+          current() == field, board.count == offer.count
+        else { return .unverified }
+        unresolved = nil
+        restore?()
+        guard current() == field, !Task.isCancelled else { return .blocked }
+        receipt = (
+          field, expected, NSRange(location: before.selection.location, length: text.utf16.count)
+        )
+        expiration = Task { [weak self] in
+          do { try await Task.sleep(for: .seconds(60)) } catch { return }
+          self?.reset()
+        }
+        return .verified
+      }
+      if offer.read() && expected == nil { break }
       try? await Task.sleep(for: .milliseconds(10))
-    }
+    } while ContinuousClock.now < deadline
     return .unverified
   }
-  public func enter(_ field: Field) { _ = post(36, [], field) }
-  private func post(_ key: CGKeyCode, _ flags: CGEventFlags, _ field: Field) -> Bool {
-    guard current() == field,
-      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
-      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
-    else { return false }
-    down.flags = flags
-    up.flags = flags
-    down.postToPid(field.pid)
-    up.postToPid(field.pid)
-    return true
+
+  public func enter(_ field: Field) {
+    let proof = receipt
+    reset()
+    guard !busy, !Task.isCancelled, let proof, proof.field == field,
+      current() == field, editor.state(field) == proof.state, current() == field
+    else { return }
+    _ = editor.post(36, to: field)
+  }
+
+  public func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>) {
+    guard let proof = receipt, field == proof.field, current() == field,
+      let system = editor as? SystemEditor
+    else { return }
+    watch?.stop()
+    watch = CorrectionWatch(id, field, proof.state, proof.range, system, emit)
   }
 }
