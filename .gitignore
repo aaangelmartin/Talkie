@@ -14,3 +14,10 @@ DerivedData/
 *.mlpackage/
 
 .env*
+
+*.pcm
+*.sqlite*
+*.p12
+*.key
+*.pem
+.swiftpm/

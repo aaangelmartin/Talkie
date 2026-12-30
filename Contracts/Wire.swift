@@ -1,0 +1,44 @@
+import Foundation
+
+@objc public protocol SpeechWire {
+  func perform(_ data: Data, reply: @escaping @Sendable (Data) -> Void)
+}
+public struct Request: Codable, Sendable {
+  public let version: Int
+  public let model: URL?
+  public let audio: Audio?
+  public let words: [String]
+  public let idleSeconds: Int
+  public init(model: URL?, audio: Audio? = nil, words: [String] = [], idleSeconds: Int = 60) {
+    version = API.version
+    self.model = model
+    self.audio = audio
+    self.words = words
+    self.idleSeconds = idleSeconds
+  }
+}
+public struct Response: Codable, Sendable {
+  public var pid = ProcessInfo.processInfo.processIdentifier
+  public var memory = Footprint()
+  public var transcript: Transcript?
+  public var failed = false
+  public init() {}
+}
+public struct Footprint: Codable, Sendable, CustomStringConvertible {
+  public let physical, neural: Double
+  public init() {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / 4)
+    let capacity = Int(count)
+    _ = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: capacity) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    physical = Double(info.phys_footprint) / 1e6
+    neural = Double(info.ledger_tag_neural_nofootprint_total) / 1e6
+  }
+  public var description: String {
+    String(format: "%.2f MB physical, %.2f MB neural", physical, neural)
+  }
+}

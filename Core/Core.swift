@@ -1,0 +1,192 @@
+import Contracts
+import Foundation
+
+public enum Event: Sendable {
+  case gesture(Gesture)
+  case opened(UUID)
+  case closed(UUID, Audio?)
+  case recognized(UUID, String?)
+  case pasted(UUID, Paste)
+  case lostFocus, sleep
+  case interrupted(UUID)
+  case tick
+}
+public enum Effect: Sendable {
+  case open(UUID)
+  case close(UUID)
+  case discard(UUID)
+  case cancel(UUID)
+  case recognize(Audio)
+  case deliver(UUID, Field, String)
+  case enter(UUID?, Field)
+  case savedOnly(UUID)
+  case confirm(UUID)
+}
+public struct Coordinator: Sendable {
+  public enum Phase: Sendable { case opening, recording, closing }
+  public struct Job: Sendable {
+    public let id: UUID
+    public fileprivate(set) var field: Field?
+    public fileprivate(set) var send = false, incomplete = false
+    fileprivate var text: String?
+    fileprivate var pasting = false
+  }
+  public private(set) var capture: Job?
+  public private(set) var phase: Phase?
+  public private(set) var queue = [Job]()
+  private var started = 0, down: Int?, epoch: UInt64?, lastLink: Int?
+  private var provisional = false
+  private var confirmation: Job?
+  private let preferences: Preferences
+  public init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
+
+  // The host serializes events and executes synchronous effects before the next input.
+  // recognized means both recognition and durable history insertion succeeded.
+  public mutating func handle(_ event: Event, at now: Int, field: Field?, nextID: UUID = UUID())
+    -> [Effect]
+  {
+    var effects = [Effect]()
+    switch event {
+    case .gesture(let gesture):
+      switch gesture {
+      case .connected(let value):
+        epoch = value
+        lastLink = nil
+      case .press:
+        guard down == nil, phase != .closing else { break }
+        down = now
+        provisional = capture == nil
+        if provisional { begin(nextID, field, now, &effects) }
+      case .release:
+        guard let time = down else { break }
+        if !provisional || now - time >= preferences.tapMS { close(&effects) }
+        down = nil
+        provisional = false
+      case .chord:
+        if provisional { discard(&effects) }
+        down = nil
+        provisional = false
+      case .cancel:
+        down = nil
+        provisional = false
+        if capture != nil {
+          discard(&effects)
+        } else if let job = queue.popLast() {
+          effects.append(.cancel(job.id))
+        } else {
+          confirmation = nil
+        }
+      case .orange(let generation, let time):
+        guard generation == epoch, (0...1000).contains(now - time) else { break }
+        if capture == nil {
+          begin(nextID, field, time, &effects)
+        } else if time - started < 300 {
+          discard(&effects)
+        } else {
+          close(&effects)
+        }
+      case .toggle:
+        if capture == nil { begin(nextID, field, now, &effects) } else { close(&effects) }
+      case .link(let generation, let time):
+        guard generation == epoch, (0...1000).contains(now - time),
+          lastLink.map({ time - $0 >= 400 }) ?? true
+        else { break }
+        lastLink = time
+        send(field, idle: true, &effects)
+      case .send: send(field, idle: false, &effects)
+      }
+    case .opened(let id):
+      if capture?.id == id && phase == .opening { phase = .recording }
+    case .closed(let id, let audio):
+      guard var job = capture, job.id == id else { break }
+      reset()
+      if let audio, audio.id == id, audio.samples > 0 {
+        job.incomplete = job.incomplete || audio.incomplete
+        if job.incomplete { job.send = false }
+        queue.append(job)
+        effects.append(.recognize(audio))
+      }
+    case .recognized(let id, let text):
+      guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].text == nil else { break }
+      if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        queue[i].text = text
+      } else {
+        queue.remove(at: i)
+      }
+    case .pasted(let id, let result):
+      guard let job = queue.first, job.id == id, job.pasting else { break }
+      queue.removeFirst()
+      if result == .blocked {
+        effects.append(.savedOnly(id))
+      } else if job.send, !job.incomplete, let target = job.field, target == field {
+        if result == .verified && preferences.autoSend.contains(target.bundleID) {
+          effects.append(.enter(id, target))
+        } else if queue.isEmpty && capture == nil {
+          confirmation = job
+          effects.append(.confirm(id))
+        }
+      }
+    case .lostFocus, .sleep:
+      confirmation = nil
+      capture?.field = nil
+      for i in queue.indices { queue[i].field = nil }
+      if case .sleep = event { close(&effects) }
+    case .interrupted(let id):
+      if capture?.id == id {
+        capture?.incomplete = true
+        close(&effects)
+      }
+    case .tick:
+      if capture != nil && now - started >= 300000 { close(&effects) }
+    }
+    while let job = queue.first, let text = job.text, !job.pasting {
+      guard let target = job.field, target == field else {
+        effects.append(.savedOnly(job.id))
+        queue.removeFirst()
+        continue
+      }
+      queue[0].pasting = true
+      effects.append(.deliver(job.id, target, text))
+      break
+    }
+    return effects
+  }
+
+  private mutating func begin(_ id: UUID, _ field: Field?, _ now: Int, _ effects: inout [Effect]) {
+    guard let field, !preferences.excluded.contains(field.bundleID) else { return }
+    confirmation = nil
+    started = now
+    phase = .opening
+    capture = Job(id: id, field: field)
+    effects.append(.open(id))
+  }
+  private mutating func close(_ effects: inout [Effect]) {
+    guard let job = capture, phase != .closing else { return }
+    phase = .closing
+    effects.append(.close(job.id))
+  }
+  private mutating func reset() {
+    capture = nil
+    phase = nil
+    down = nil
+    provisional = false
+  }
+  private mutating func discard(_ effects: inout [Effect]) {
+    if let job = capture { effects.append(.discard(job.id)) }
+    reset()
+  }
+  private mutating func send(_ field: Field?, idle: Bool, _ effects: inout [Effect]) {
+    if capture != nil {
+      capture?.send = true
+      close(&effects)
+    } else if !queue.isEmpty {
+      let i = queue.count - 1
+      if !queue[i].incomplete { queue[i].send = true }
+    } else if let job = confirmation {
+      confirmation = nil
+      if let field, job.field == field { effects.append(.enter(job.id, field)) }
+    } else if idle, let field, !preferences.excluded.contains(field.bundleID) {
+      effects.append(.enter(nil, field))
+    }
+  }
+}

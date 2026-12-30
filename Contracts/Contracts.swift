@@ -1,0 +1,140 @@
+import Foundation
+
+public enum API {
+  public static let version = 1
+  public static let service = "com.aaangelmartin.talkie.SpeechHelper"
+  public static let sampleRate = 16000
+}
+
+public enum Gesture: Sendable, Equatable {
+  case press, release, chord, toggle, send, cancel
+  case connected(UInt64)
+  case orange(epoch: UInt64, ms: Int)
+  case link(epoch: UInt64, ms: Int)
+}
+public typealias Sink<T: Sendable> = @MainActor @Sendable (T) -> Void
+@MainActor public protocol Trigger: Sendable {
+  func start(_ emit: @escaping Sink<Gesture>) throws
+  func stop()
+}
+
+// Raw little-endian Float32, mono, 16 kHz. Only the committed prefix is readable.
+public struct Audio: Sendable, Codable, Equatable {
+  public let id: UUID
+  public let file: URL
+  public let samples: Int
+  public let incomplete: Bool
+  public init(_ id: UUID, _ file: URL, _ samples: Int, incomplete: Bool = false) {
+    self.id = id
+    self.file = file
+    self.samples = samples
+    self.incomplete = incomplete
+  }
+}
+public enum RecordingEvent: Sendable {
+  case level(UUID, Float)
+  case committed(Audio)
+  case interrupted(UUID)
+}
+@MainActor public protocol Recorder: Sendable {
+  func start(_ id: UUID, emit: @escaping Sink<RecordingEvent>) throws
+  func finish() -> Audio?
+  func discard()
+}
+public struct Transcript: Sendable, Codable, Equatable {
+  public let plain: String
+  public let biased: String?
+  public init(_ plain: String, biased: String? = nil) {
+    self.plain = plain
+    self.biased = biased
+  }
+}
+public enum ModelState: Sendable, Equatable { case idle, loading, ready, failed }
+public protocol Speech: Sendable {
+  func prepare() async throws
+  func state() async -> ModelState
+  func transcribe(_ audio: Audio, words: [String]) async throws -> Transcript
+  func cancel(_ id: UUID) async
+}
+public struct Field: Sendable, Equatable, Hashable {
+  public let pid: Int32
+  public let token: UUID
+  public let bundleID: String
+  public init(_ pid: Int32, _ token: UUID, _ bundleID: String) {
+    self.pid = pid
+    self.token = token
+    self.bundleID = bundleID
+  }
+}
+public struct Context: Sendable, Equatable {
+  public var selection = "", nearby = "", window = "", project = [String]()
+  public init() {}
+}
+public enum Paste: Sendable { case blocked, unverified, verified }
+public struct Correction: Sendable, Equatable {
+  public let id: UUID
+  public let before, after: String
+  public let undo: Bool
+  public init(_ id: UUID, _ before: String, _ after: String, undo: Bool = false) {
+    self.id = id
+    self.before = before
+    self.after = after
+    self.undo = undo
+  }
+}
+@MainActor public protocol Destination: Sendable {
+  func current() -> Field?
+  func observe(_ change: @escaping Sink<Void>)
+  func context(_ field: Field) async -> Context
+  func paste(_ text: String, into field: Field) -> Paste
+  func enter(_ field: Field)
+  func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>)
+}
+public struct Preferences: Sendable, Codable, Equatable {
+  public var tapMS = 250, dji = false, literal = false
+  public var microphone: String?
+  public var excluded = Set<String>(), autoSend = Set<String>()
+  public var snippets = [String: String](), styles = [String: String]()
+  public init() {}
+}
+public enum Intent: Sendable, Equatable {
+  case text(String)
+  case deleteLast, send, newline
+  case rewrite(String)
+}
+public protocol TextEngine: Sendable {
+  func words(_ context: Context, vocabulary: [String], app: String) -> [String]
+  func interpret(
+    _ speech: Transcript, context: Context, words: [String], app: String, preferences: Preferences
+  ) -> Intent
+}
+public struct Entry: Sendable, Codable, Equatable {
+  public enum Kind: String, Codable, Sendable { case dictation, meeting }
+  public let audio: Audio
+  public let original: Transcript
+  public let text, app: String
+  public let date: Date
+  public let kind: Kind
+  public init(
+    _ audio: Audio, _ original: Transcript, _ text: String, _ app: String, date: Date = Date(),
+    kind: Kind = .dictation
+  ) {
+    self.audio = audio
+    self.original = original
+    self.text = text
+    self.app = app
+    self.date = date
+    self.kind = kind
+  }
+}
+@MainActor public protocol Store: Sendable {
+  func save(_ entry: Entry) throws
+  func history() throws -> [Entry]
+  func learn(_ correction: Correction) throws
+  func vocabulary() throws -> [String]
+  func preferences() throws -> Preferences
+  func update(_ preferences: Preferences) throws
+}
+public protocol Rewriter: Sendable {
+  func rewrite(selection: String, instruction: String) async throws -> String
+}
