@@ -9,6 +9,7 @@ import Persistence
   static func main() async throws {
     if CommandLine.arguments.last != "states" {
       try await contracts()
+      try interfaceStateTests()
       print("PASS contracts and SQLite")
     }
     boundaries()

@@ -91,3 +91,15 @@ public struct Echo: Rewriter {
     selection + instruction
   }
 }
+
+@MainActor public final class Status: InterfaceStatus {
+  public init() {}
+  public var state = InterfaceState() { didSet { for sink in sinks.values { sink(state) } } }
+  private var sinks = [UUID: Sink<InterfaceState>]()
+  public func observe(_ update: @escaping Sink<InterfaceState>) -> @MainActor @Sendable () -> Void {
+    let id = UUID()
+    sinks[id] = update
+    update(state)
+    return { [weak self] in self?.sinks[id] = nil }
+  }
+}
