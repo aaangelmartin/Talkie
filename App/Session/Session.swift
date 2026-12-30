@@ -17,6 +17,7 @@ import Foundation
   private var prefixes = [UUID: Task<Void, Never>]()
   private var advanced = [UUID: Int]()
   private var sounded: UUID?
+  public func replaceEngine(_ next: any TextEngine) { engine = next }
   public var pending: Sink<Bool> = { _ in }
   public var status: Sink<String> = { _ in }
   public var progress: Sink<ModelProgress> = { _ in }

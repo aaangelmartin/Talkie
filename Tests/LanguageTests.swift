@@ -504,7 +504,7 @@ enum LanguageTests {
       // Held-out misses are only counted: reading them would turn them into tuning data.
       for miss in scores[0].misses { print("  tuning: \(miss)") }
     }
-    if requireTerms && (!Lexicon.system.ready || hits[1].total == 0 || hits[1].good * 100 < 95 * hits[1].total) {
+    if requireTerms && (engine.status != .ready || hits[1].total == 0 || hits[1].good * 100 < 95 * hits[1].total) {
       print("FAIL held-out terms must reach 95% with the system lexicon available")
       exit(1)
     }

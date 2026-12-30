@@ -1,3 +1,4 @@
+import Contracts
 /// Repairs the one word of a command that names the action: "git merch" is "git merge".
 /// Everything after it (flags, paths, branches, files, figures) is never touched.
 struct Tools {

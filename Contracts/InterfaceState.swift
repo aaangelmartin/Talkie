@@ -54,6 +54,7 @@ public enum ModelProgress: Sendable, Equatable {
 }
 public enum CommandReturnState: Sendable { case idle, active, unavailable }
 public struct InterfaceState: Sendable, Equatable {
+  public var languageLimited = false
   public var commandReturn = CommandReturnState.idle
   public var microphones = [Device](), triggers = [Device]()
   public var link = DJILink.disabled

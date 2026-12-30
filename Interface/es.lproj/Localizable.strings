@@ -16,3 +16,5 @@
 "style.casual" = "Informal";
 "style.terminal" = "Terminal";
 "style.literal" = "Literal";
+"language.limited" = "Corrección limitada: faltan las listas de palabras de macOS";
+"language.retry" = "Volver a cargar las listas";

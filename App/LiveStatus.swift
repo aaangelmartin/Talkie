@@ -27,6 +27,7 @@ import Foundation
       }
     }
   }
+  func languageLimited(_ limited: Bool) { value.languageLimited = limited }
   func commandReturn(_ state: CommandReturnState) { value.commandReturn = state }
   func link(_ state: DJILink) { value.link = state }
   func model(_ state: ModelProgress) { value.model = state }

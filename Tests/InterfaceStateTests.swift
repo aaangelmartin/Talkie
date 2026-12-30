@@ -30,11 +30,12 @@ import Interface
   let stop = source.observe { seen.append($0) }
   fake.state.microphones = [Device("input", name: "Mic", state: .active)]
   fake.state.triggers = [Device("remote", name: "DJI", state: .selected)]
+  fake.state.languageLimited = true
   fake.state.link = .connected(epoch: 1)
   fake.state.model = .downloading(received: 10, total: 20)
   stop()
-  precondition(seen.first == InterfaceState() && seen.last == fake.state && seen.count == 5)
+  precondition(seen.first == InterfaceState() && seen.last == fake.state && seen.count == 6)
   fake.state.model = .ready
-  precondition(seen.count == 5)
+  precondition(seen.count == 6)
   print("PASS v1.1 preferences and interface status")
 }

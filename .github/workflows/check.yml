@@ -11,6 +11,13 @@ jobs:
       - run: swift --version
       - run: scripts/check privacy
       - run: scripts/check strings
-      - run: scripts/check build
+      - name: Build and report skipped language checks
+        shell: bash
+        run: |
+          set -o pipefail
+          scripts/check build | tee "$RUNNER_TEMP/checks.log"
+          if grep -q '^SKIPPED language' "$RUNNER_TEMP/checks.log"; then
+            grep '^SKIPPED language' "$RUNNER_TEMP/checks.log" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - run: scripts/check states
       - run: scripts/check sign

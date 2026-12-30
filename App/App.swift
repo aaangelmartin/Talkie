@@ -86,6 +86,19 @@ import Triggers
       session = DictationSession(
         preferences, recorder: recorder, speech: speech, target: target, engine: engine,
         store: store)
+      live.languageLimited(engine.status != .ready)
+      menu.languageLimited = engine.status != .ready
+      menu.retryLanguage = { [weak self] in
+        guard let self else { return }
+        do {
+          let lists = Lexicon.load()
+          let learned = Learned(try store.corrections(), lexicon: lists)
+          let next = Engine(learned: learned, lexicon: lists)
+          session.replaceEngine(next)
+          live.languageLimited(next.status != .ready)
+          menu.languageLimited = next.status != .ready
+        } catch { menu.show("error") }
+      }
       session.status = { [weak self] key in self?.menu.show(key) }
       keyboard.onState = { [weak self] state in
         self?.live.commandReturn(state)

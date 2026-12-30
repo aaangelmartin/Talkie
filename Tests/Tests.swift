@@ -102,7 +102,8 @@ import Persistence
     precondition(proposal == "AB")
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
-    let entry = Entry(audio, result, "test", "editor")
+    let entry = Entry(audio, result, "test", "editor",
+      edits: [Edit(range: 0..<4, before: result.plain, kind: .snippet)])
     for store: any Store in [Memory() as any Store, try History(file)] {
       try store.save(entry)
       try store.save(entry)

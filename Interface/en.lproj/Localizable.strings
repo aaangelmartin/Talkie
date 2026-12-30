@@ -16,3 +16,5 @@
 "style.casual" = "Casual";
 "style.terminal" = "Terminal";
 "style.literal" = "Literal";
+"language.limited" = "Word correction is limited: macOS word lists are missing";
+"language.retry" = "Retry loading word lists";
