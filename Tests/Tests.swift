@@ -38,6 +38,7 @@ import Persistence
       return try await feedbackTests()
     }
     if CommandLine.arguments.last == "terms" { return LanguageTests.bench(requireTerms: true) }
+    if CommandLine.arguments.last == "language" { return LanguageTests.run() }
     if CommandLine.arguments.last == "language-contract" { return try LanguageContract.run() }
     if CommandLine.arguments.last != "states" {
       print("RUN contracts")

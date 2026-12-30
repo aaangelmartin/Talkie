@@ -72,6 +72,7 @@ public struct Engine: TextEngine {
         return Output(intent: .rewrite(draft.text), revision: draft.revision)
       }
       Corrector(terms: terms, learned: learned).apply(to: &draft)
+      Brands(words: words, learned: learned, style: style).apply(to: &draft)
       Cleanup(symbols: Cleanup.symbols(words: words, context: context), style: style)
         .apply(to: &draft)
     }
