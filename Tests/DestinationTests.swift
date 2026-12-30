@@ -220,13 +220,24 @@
       denied.value = normal.value.replacing(with: "different")!
       denied.destination.enter(denied.field)
       precondition(denied.keys == [9])
+      // A terminal reads the text and cannot show it: one press is still enough to send it, once.
       let opaque = FakeTree()
       opaque.readable = false
       let unknown = await opaque.paste()
+      precondition(unknown == .taken && opaque.keys == [9] && opaque.board.restores == 0)
       opaque.destination.enter(opaque.field)
-      precondition(unknown == .unverified && opaque.keys == [9] && opaque.board.restores == 0)
+      opaque.destination.enter(opaque.field)
+      precondition(opaque.keys == [9, 36])
       opaque.destination.pressReturn(in: opaque.field)
-      precondition(opaque.keys == [9,36])
+      precondition(opaque.keys == [9, 36, 36])
+      let moved = FakeTree()
+      moved.readable = false
+      let left = moved.field
+      _ = await moved.paste()
+      moved.loseFocus()
+      moved.destination.enter(left)
+      moved.destination.enter(moved.field)
+      precondition(moved.keys == [9])
       let empty = FakeTree()
       let whitespace = await empty.paste("  \n")
       precondition(whitespace == .blocked && empty.keys.isEmpty)

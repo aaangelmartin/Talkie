@@ -72,7 +72,8 @@ public struct Context: Sendable, Equatable {
   public var selection = "", nearby = "", window = "", project = [String]()
   public init() {}
 }
-public enum Paste: Sendable { case blocked, unverified, verified }
+/// `taken`: the app read the text but has no way to show it, like a terminal.
+public enum Paste: Sendable { case blocked, unverified, taken, verified }
 public struct Correction: Sendable, Codable, Equatable {
   public let id: UUID
   public let before, after: String
@@ -103,7 +104,9 @@ public struct Preferences: Sendable, Codable, Equatable {
   public var dji = false, literal = false
   public var microphone: String?
   public var electron = Set<String>()
-  public var excluded = Set<String>(), autoSend = Set<String>()
+  public var excluded = Set<String>()
+  /// Apps where sending waits for a second press.
+  public var askFirst = Set<String>()
   public var snippets = [String: String](), styles = [String: String]()
   /// The first-run guide has been finished or skipped.
   public var onboarded = false
@@ -113,7 +116,7 @@ public struct Preferences: Sendable, Codable, Equatable {
 }
 public enum Intent: Sendable, Equatable {
   case text(String)
-  case deleteLast, send, newline
+  case deleteLast, send, newline, discard
   case rewrite(String)
 }
 /// One change to the text. `range` counts characters of the final text.

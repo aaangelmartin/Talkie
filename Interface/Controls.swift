@@ -89,20 +89,6 @@ extension ButtonStyle where Self == Rubber {
   static var quiet: Rubber { Rubber(kind: .quiet) }
   static var danger: Rubber { Rubber(kind: .danger) }
 }
-/// One of the two buttons on the side of a DJI Mic 3, as they look on it.
-struct MicKey: View {
-  let orange: Bool
-  var body: some View {
-    Group {
-      if orange {
-        Color.clear.frame(width: 5.4, height: 20).skin(.talkSlot, .capsule)
-      } else {
-        Image(systemName: "link").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(-45)).soft()
-      }
-    }
-    .frame(width: 19, height: 32).skin(.talk, .capsule, control: true).accessibilityHidden(true)
-  }
-}
 /// Copies and says so in the same place: a tick for a moment.
 struct CopyButton: View {
   let strings: Localization

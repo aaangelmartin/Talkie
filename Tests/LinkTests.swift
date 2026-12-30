@@ -10,7 +10,6 @@ import Session
   editor.field = field
   var prefs = Preferences()
   prefs.excluded = ["private"]
-  prefs.autoSend = ["terminal"]
   let session = DictationSession(
     prefs, recorder: Microphone(), speech: Voice(), target: editor, engine: Words(), store: Memory()
   )

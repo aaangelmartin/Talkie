@@ -222,16 +222,18 @@ import Foundation
                 } catch { report("error") }
               }
             }
-            let sending = coordinator.queue.first?.send == true && preferences.autoSend.contains(field.bundleID)
-            if result != .blocked && !(result == .verified && sending) { play(.done) }
+            let sending = coordinator.queue.first?.send == true && !preferences.askFirst.contains(field.bundleID)
+            if result != .blocked && !((result == .verified || result == .taken) && sending) { play(.done) }
             process(.pasted(id, result))
           }
         }
       case .pressReturn(let field): target.pressReturn(in: field); play(.sent)
       case .enter(let id, let field):
-        if id != nil && preferences.autoSend.contains(field.bundleID) { target.enter(field); play(.sent) }
+        if id != nil && !preferences.askFirst.contains(field.bundleID) { target.enter(field); play(.sent) }
       case .savedOnly(let id): commands[id] = nil; status("saved")
       case .confirm: status("confirm")
+      case .wait(let ms):
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.process(.tick) }
       }
     }
     if coordinator.capture != nil { status("recording") }
@@ -313,6 +315,9 @@ extension DictationSession {
     case .send:
       process(.spokenSend(id, recognizedAt: recognizedAt))
       return
+    case .discard:
+      status("ready")
+      play(.cancel)
     case .newline:
       let result = await target.paste("\n", into: field)
       guard !Task.isCancelled else { return }

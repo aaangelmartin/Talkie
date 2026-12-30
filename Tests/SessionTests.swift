@@ -12,11 +12,10 @@ import Session
   let field = Field(42, UUID(), "test.editor")
   editor.field = field
   var prefs = Preferences()
-  precondition(prefs.autoSend.isEmpty && !prefs.dji)
+  precondition(prefs.askFirst.isEmpty && !prefs.dji)
   prefs.microphone = "test.input"
   prefs.electron = ["test.editor"]
   prefs.excluded = ["private"]
-  prefs.autoSend = ["test.editor"]
   let session = DictationSession(
     prefs, recorder: mic, speech: voice, target: editor, engine: Words(), store: store)
   precondition(

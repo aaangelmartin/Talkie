@@ -8,7 +8,7 @@ public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
 }
 extension Preferences {
   private enum CodingKeys: String, CodingKey {
-    case electron, dji, literal, microphone, excluded, autoSend, snippets, styles,
+    case electron, dji, literal, microphone, excluded, askFirst, snippets, styles,
       interfaceLanguage,
       sounds, openAtLogin, triggerDevice, onboarded, alwaysPill
   }
@@ -21,7 +21,7 @@ extension Preferences {
     microphone = try c.decodeIfPresent(String.self, forKey: .microphone)
     electron = try c.decodeIfPresent(Set<String>.self, forKey: .electron) ?? electron
     excluded = try c.decodeIfPresent(Set<String>.self, forKey: .excluded) ?? excluded
-    autoSend = try c.decodeIfPresent(Set<String>.self, forKey: .autoSend) ?? autoSend
+    askFirst = try c.decodeIfPresent(Set<String>.self, forKey: .askFirst) ?? askFirst
     snippets = try c.decodeIfPresent([String: String].self, forKey: .snippets) ?? snippets
     styles = try c.decodeIfPresent([String: String].self, forKey: .styles) ?? styles
     interfaceLanguage =

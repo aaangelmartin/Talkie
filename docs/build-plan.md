@@ -28,7 +28,7 @@ Meetings are intentionally deferred. History and long audio should accommodate t
 |---|---|
 | Tap | Start. Tap again to stop. Holding is just a slow tap |
 | Chord such as ⌘C or ⌘ click | Preserve shortcut and discard provisional audio |
-| Esc | Cancel |
+| Esc | Cancel. On the microphone, both buttons at once |
 
 Opening the microphone on key-down protects the first word but may briefly light the microphone indicator during right ⌘C. Try an 80 ms delay if distracting.
 

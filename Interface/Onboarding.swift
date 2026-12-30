@@ -40,19 +40,19 @@ struct GuideView: View {
         .accessibilityLabel(strings.text("guide.step", String(step)))
     } content: {
       VStack(alignment: .leading, spacing: 18) {
-        hero
-        VStack(alignment: .leading, spacing: 6) {
+        if step != 5 { hero }
+        if step != 5 { VStack(alignment: .leading, spacing: 6) {
           Text(strings.text("guide.title.\(step)")).type(.headline).fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
           Text(strings.text("guide.text.\(step)")).type(.body).soft().fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 10) }
         switch step {
         case 1: language
         case 2: permissions
         case 3: hearing
         case 4: practice
-        case 5: lessons
+        case 5: LessonView(workspace: workspace, strings: strings)
         default: shortcut
         }
         Spacer(minLength: 0)
@@ -177,44 +177,6 @@ struct GuideView: View {
       }
       accessory
     }
-  }
-  /// Every key does its real job here, and each row gets its tick when the user makes the move.
-  @ViewBuilder private var lessons: some View {
-    Listing(radius: Radius.inset) {
-      ForEach(Lesson.allCases, id: \.self) { lesson in
-        Row(
-          title: Text(strings.text("lesson." + lesson.rawValue)),
-          detail: strings.text("lesson." + lesson.rawValue + ".detail"), strong: true,
-          lead: {
-            Icon(workspace.tried.contains(lesson) ? "checkmark.circle.fill" : "circle")
-              .foregroundStyle((workspace.tried.contains(lesson) ? Tint.ready : .inkSoft).color).offset(y: -2)
-          }
-        ) {
-          HStack(spacing: 8) {
-            if linked, lesson != .cancel { MicKey(orange: lesson == .talk) }
-            switch lesson {
-            case .talk: KeyCap(text: strings.text("key.name"), down: workspace.held)
-            case .send:
-              KeyCap(text: strings.text("key.name"), down: workspace.held)
-              KeyCap(text: "↩", down: false)
-            case .cancel: KeyCap(text: "esc", down: false)
-            }
-          }
-        }
-        .accessibilityValue(workspace.tried.contains(lesson) ? strings.text("lesson.done") : "")
-      }
-    }
-    Group {
-      if let state = PillState(workspace), !state.resting {
-        PillView(state: state, workspace: workspace, strings: strings)
-          .skin(Finish.pillBody.halo, Corner(Radius.pill), floats: true)
-      } else {
-        Color.clear
-      }
-    }
-    .frame(height: 66).frame(maxWidth: .infinity)
-    // Asking to press again belongs to real apps. Here the move is already learnt.
-    .onChange(of: workspace.notice) { if workspace.notice == .confirm { workspace.perform(.dismissNotice) } }
   }
   private var shortcut: some View {
     Listing(radius: Radius.inset) {

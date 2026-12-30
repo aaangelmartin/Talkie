@@ -97,7 +97,7 @@ public enum Action: Sendable {
   case add(Term), forget(String)
   /// A nil text removes the snippet.
   case snippet(String, String?)
-  case style(app: String, String), exclude(app: String, Bool), autoSend(app: String, Bool)
+  case style(app: String, String), exclude(app: String, Bool), askFirst(app: String, Bool)
   case forgetApp(String)
   case copyEntry(UUID), revert(UUID, edit: Int), clearHistory
   case recover(UUID), discardRecovered(UUID)

@@ -52,6 +52,8 @@ struct Offer {
   private var busy = false
   private var unresolved: Int?
   private var receipt: (field: Field, state: EditorState, range: NSRange)?
+  /// The field that took the last text without being able to show it.
+  private var taken: Field?
   private var expiration: Task<Void, Never>?
   private var watch: CorrectionWatch?
   private let timeout: Duration, grace: Duration
@@ -82,6 +84,7 @@ struct Offer {
     expiration?.cancel()
     expiration = nil
     receipt = nil
+    taken = nil
     watch?.stop()
     watch = nil
   }
@@ -173,7 +176,13 @@ struct Offer {
       if offer.read() && expected == nil { break }
       try? await Task.sleep(for: .milliseconds(10))
     } while ContinuousClock.now < deadline
-    return .unverified
+    guard before == nil, offer.read() else { return .unverified }
+    // Give a slow reader a moment: a Return must never overtake the text.
+    try? await Task.sleep(for: grace / 3)
+    guard !Task.isCancelled, current() == field else { return .blocked }
+    guard board.count == offer.count else { return .unverified }
+    taken = field
+    return .taken
   }
 
   private func settle(_ offer: Offer, _ restore: (@MainActor () -> Void)?) {
@@ -203,7 +212,12 @@ struct Offer {
 
   public func enter(_ field: Field) {
     let proof = receipt
+    let taken = taken
     reset()
+    if taken == field, !busy, !Task.isCancelled, current() == field {
+      _ = editor.post(36, to: field)
+      return
+    }
     guard !busy, !Task.isCancelled, let proof, proof.field == field,
       current() == field, editor.state(field) == proof.state, current() == field
     else { return }

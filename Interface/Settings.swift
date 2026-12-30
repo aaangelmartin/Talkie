@@ -226,12 +226,11 @@ struct TextSection: View {
 struct AppsSection: View {
   let workspace: Workspace
   let strings: Localization
-  @State private var confirming: String?
   private static let styles = ["standard", "casual", "terminal", "literal"]
   private static let never = "never"
   private var configured: [String] {
     let p = workspace.preferences
-    return Set(p.styles.keys).union(p.excluded).union(p.autoSend)
+    return Set(p.styles.keys).union(p.excluded).union(p.askFirst)
       .sorted { workspace.name($0).localizedStandardCompare(workspace.name($1)) == .orderedAscending }
   }
   private var available: [(String, String)] {
@@ -270,32 +269,11 @@ struct AppsSection: View {
       }
     }
   }
-  @ViewBuilder private func sending(_ app: String) -> some View {
-    let on = workspace.preferences.autoSend.contains(app)
-    Row(
-      strings.text("apps.send"),
-      detail: on || confirming == app ? nil : strings.text("apps.send.off")
-    ) {
-      Switch(label: strings.text("apps.send") + ", " + workspace.name(app), on: on) { value in
-        if value { confirming = app } else { workspace.perform(.autoSend(app: app, false)) }
-      }
-    }
-    if on || confirming == app {
-      HStack(spacing: 12) {
-        Icon("exclamationmark.triangle").foregroundStyle(Tint.danger.color)
-        Text(strings.text(on ? "apps.send.on" : "apps.send.warning")).type(.caption)
-          .foregroundStyle(Tint.danger.color).fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        if !on {
-          Button(strings.text("cancel")) { confirming = nil }.buttonStyle(.quiet)
-          Button(strings.text("apps.send.confirm")) {
-            confirming = nil
-            workspace.perform(.autoSend(app: app, true))
-          }
-          .buttonStyle(.rubber)
-        }
-      }
-      .padding(.horizontal, 14).padding(.vertical, 8)
+  private func sending(_ app: String) -> some View {
+    Row(strings.text("apps.ask"), detail: strings.text("apps.ask.detail")) {
+      Switch(
+        label: strings.text("apps.ask") + ", " + workspace.name(app), on: workspace.preferences.askFirst.contains(app)
+      ) { workspace.perform(.askFirst(app: app, $0)) }
     }
   }
 }
@@ -320,6 +298,7 @@ struct DJISection: View {
       Listing(radius: Radius.inset) {
         Row(strings.text("dji.orange"), detail: strings.text("dji.orange.hold")) { Text(strings.text("dji.orange.does")).type(.body).soft() }
         Row(strings.text("dji.pair")) { Text(strings.text("dji.pair.does")).type(.body).soft() }
+        Row(strings.text("dji.both")) { Text(strings.text("dji.both.does")).type(.body).soft() }
       }
     }
   }

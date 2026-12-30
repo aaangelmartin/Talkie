@@ -22,7 +22,6 @@ public enum Sequences {
     let field = Field(1, identifier(0), "editor")
     let file = URL(fileURLWithPath: "/virtual/fixture.pcm")
     var preferences = Preferences()
-    preferences.autoSend = ["editor"]
     var total = 0
     for seed in 1...count {
       var random = Random(seed: UInt64(seed))
@@ -92,6 +91,7 @@ public enum Sequences {
                 && delivered.insert(job).inserted, "seed \(seed)")
             last = index
             total += 1
+          case .wait: continue
           case .pressReturn(let target):
             guard case .gesture(.link) = event else { fatalError() }
             precondition(target == field && machine.capture == nil && pending.isEmpty)

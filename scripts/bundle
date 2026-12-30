@@ -13,7 +13,7 @@ for locale in Interface/*.lproj; do
   if [[ -d $locale ]]; then cp -R "$locale" "$app/Resources/"; fi
 done
 # The brand type, its licence and the walkie of the welcome guide.
-cp design/fonts/RedHatDisplay-ExtraBold.woff2 design/fonts/OFL.txt design/assets/Brand/walkie.png "$app/Resources/"
+cp design/fonts/RedHatDisplay-ExtraBold.woff2 design/fonts/OFL.txt design/assets/Brand/walkie.png design/assets/Brand/mic-side.png "$app/Resources/"
 icons=$(mktemp -d)/Talkie.iconset
 mkdir "$icons"
 trap 'rm -rf "$(dirname "$icons")"' EXIT

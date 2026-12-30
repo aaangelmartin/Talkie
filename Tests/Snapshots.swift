@@ -62,7 +62,7 @@ import SwiftUI
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: staging) }
     for path in [
-      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie.png", "NOTICE",
+      "design/fonts/RedHatDisplay-ExtraBold.woff2", "design/fonts/OFL.txt", "design/assets/Brand/walkie.png", "design/assets/Brand/mic-side.png", "NOTICE",
     ] {
       let source = root.appendingPathComponent(path)
       try files.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
@@ -160,7 +160,7 @@ import SwiftUI
       full.preferences.snippets = spanish
         ? ["mi correo": "hola@ejemplo.com", "firma": "Un saludo,\nMarta"] : ["my email": "hello@example.com", "sign off": "Best,\nMarta"]
       full.preferences.styles = ["claude": "standard", "terminal": "terminal", "slack": "casual"]
-      full.preferences.autoSend = ["claude"]
+      full.preferences.askFirst = ["claude"]
       full.preferences.excluded = ["notes"]
       full.preferences.dji = true
       full.devices.link = .connected(epoch: 1)
@@ -219,6 +219,17 @@ import SwiftUI
           w.held = true
         }
         try save("guide-\(step)", window(GuideView(w, strings, step: step) {}.frame(height: 577)))
+      }
+      // The lesson at every moment, with each device.
+      for (name, mic, tried, talking) in [
+        ("mic-1", true, [], false), ("mic-2", true, [Lesson.talk], true), ("mic-3", true, [.talk, .send], true),
+        ("key-1", false, [], false), ("key-2", false, [.talk], true), ("key-3", false, Lesson.allCases, false),
+      ] as [(String, Bool, [Lesson], Bool)] {
+        let w = workspace(spanish)
+        if mic { w.devices.link = .connected(epoch: 1) }
+        if talking { recording(w, seconds: 3) }
+        w.tried = Set(tried)
+        try save("lesson-" + name, window(LessonView(workspace: w, strings: strings, microphone: mic).padding(14).frame(width: 520)))
       }
       try save("about", window(AboutView(strings).frame(width: 520, height: 480)))
 

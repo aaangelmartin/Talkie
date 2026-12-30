@@ -24,7 +24,6 @@ import Foundation
       switch gesture {
       case .press, .toggle, .orange: workspace.tried.insert(.talk)
       case .send, .link: workspace.tried.insert(.send)
-      case .cancel: workspace.tried.insert(.cancel)
       default: break
       }
     }
@@ -94,6 +93,7 @@ import Foundation
     case .sent: show(.sent)
     case .cancel:
       settleRest(as: .cancelled)
+      if workspace.practising { workspace.tried.insert(.cancel) }
       if !quiet { workspace.notice = .cancelled }
     default: break
     }

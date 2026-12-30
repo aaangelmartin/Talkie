@@ -208,9 +208,9 @@ import Persistence
     input(.orange(epoch: 2, ms: 3300), 3300)
     precondition(state.phase == .closing)
     _ = state.handle(.closed(id, Audio(id, file, 8000)), at: 3310, field: f)
-    input(.link(epoch: 2, ms: 3400), 3400)
+    input(.link(epoch: 2, ms: 3560), 3560)
     precondition(state.queue.last?.send == true)
-    _ = state.handle(.gesture(.toggle), at: 3500, field: f, nextID: second)
+    _ = state.handle(.gesture(.toggle), at: 3570, field: f, nextID: second)
     _ = state.handle(.interrupted(second), at: 3600, field: f)
     _ = state.handle(.closed(second, Audio(second, file, 100)), at: 3601, field: f)
     input(.send, 3602)
@@ -220,7 +220,7 @@ import Persistence
       case .deliver(id, _, _)? = state.handle(.recognized(id, "first"), at: 3800, field: f).first
     else { fatalError() }
     guard
-      case .deliver(second, _, _)? = state.handle(.pasted(id, .verified), at: 3801, field: f).first
+      case .deliver(second, _, _)? = state.handle(.pasted(id, .verified), at: 3801, field: f).last
     else { fatalError() }
     precondition(state.handle(.pasted(second, .verified), at: 3802, field: f).isEmpty)
     input(.toggle, 4000)
@@ -241,7 +241,7 @@ import Persistence
         enum Request { case shortcut, linkDuringPaste, none }
         for request in [Request.shortcut, .linkDuringPaste, .none] {
           var preferences = Preferences()
-          if enabled { preferences.autoSend.insert(field.bundleID) }
+          if !enabled { preferences.askFirst.insert(field.bundleID) }
           var state = Coordinator(preferences)
           let id = UUID()
           @discardableResult func issue(_ event: Event, target: Field? = nil) -> [Effect] {
@@ -285,6 +285,29 @@ import Persistence
         guard case .savedOnly(id)? = effects.first else { fatalError() }
       }
       precondition(state.handle(.pasted(id, .verified), at: 504, field: field).isEmpty)
+    }
+    // Both buttons of the microphone together cancel, whichever comes first. Apart, they do not.
+    for (first, second, gap, cancels) in [("o", "l", 120, true), ("l", "o", 120, true), ("o", "l", 400, false)] {
+      var state = Coordinator()
+      let id = UUID()
+      func press(_ key: String, _ ms: Int) -> [Effect] {
+        state.handle(.gesture(key == "o" ? .orange(epoch: 1, ms: ms) : .link(epoch: 1, ms: ms)), at: ms, field: field, nextID: id)
+      }
+      _ = state.handle(.gesture(.connected(1)), at: 0, field: field)
+      _ = press("o", 1000)
+      _ = press(first, 5000)
+      _ = state.handle(.closed(id, Audio(id, file, 1)), at: 5001, field: field)
+      let early = state.handle(.recognized(id, "hello"), at: 5050, field: field)
+      guard case .wait(200)? = early.first else { fatalError("\(early)") }
+      if gap > 250 {
+        guard case .deliver? = state.handle(.tick, at: 5250, field: field).first else { fatalError() }
+      }
+      let effects = press(second, 5000 + gap)
+      if cancels {
+        guard case .cancel(id)? = effects.first, state.queue.isEmpty, state.capture == nil else { fatalError() }
+      } else {
+        precondition(effects.isEmpty && state.queue.first?.send == true)
+      }
     }
     // The text goes where the cursor is when the user stops. After that, moving away blocks it.
     for late in [false, true] {

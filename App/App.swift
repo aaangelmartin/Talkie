@@ -159,15 +159,15 @@ private final class Application: NSApplication {
         try save(restart: true) {
           if excluded { $0.excluded.insert(app) } else { $0.excluded.remove(app) }
         }
-      case .autoSend(let app, let enabled):
+      case .askFirst(let app, let enabled):
         try save(restart: true) {
-          if enabled { $0.autoSend.insert(app) } else { $0.autoSend.remove(app) }
+          if enabled { $0.askFirst.insert(app) } else { $0.askFirst.remove(app) }
         }
       case .forgetApp(let app):
         try save(restart: true) {
           $0.styles[app] = nil
           $0.excluded.remove(app)
-          $0.autoSend.remove(app)
+          $0.askFirst.remove(app)
         }
       case .copyEntry(let id):
         if let entry = workspace.history.first(where: { $0.audio.id == id }) { _ = copy(entry.text) }
@@ -449,7 +449,7 @@ private final class Application: NSApplication {
       if let id = app.bundleIdentifier, let name = app.localizedName { names[id] = name }
     }
     let used = Set(workspace.history.map(\.app)).union(preferences.styles.keys).union(preferences.excluded)
-      .union(preferences.autoSend)
+      .union(preferences.askFirst)
     for id in used where names[id] == nil {
       guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
       names[id] = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
