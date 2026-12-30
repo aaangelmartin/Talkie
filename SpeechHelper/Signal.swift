@@ -43,7 +43,9 @@ enum Signal {
 
     // Freeze calibration for growing recordings so cached windows stay identical.
     let calibration = levels.prefix(shortLimit / frame).sorted()
-    let level = calibration[calibration.count * 9 / 10]
+    // A short word surrounded by pauses may sit entirely above the 90th
+    // percentile. Never treat its background level as the voice level.
+    let level = max(calibration[calibration.count * 9 / 10], calibration[calibration.count - 3] / 3)
     let gain: Float = level > 0 && level < 0.02 ? min(30, pow(10, -24.0 / 20) / level) : 1
     var result = padding
     result.reserveCapacity(samples.count + 2 * padding.count)
