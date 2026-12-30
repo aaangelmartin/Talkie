@@ -88,6 +88,15 @@
       precondition(
         Reader.nearbyRange(count: 5000, cursor: 2000, terminal: false)
           == NSRange(location: 976, length: 2048))
+      let physical = FakeTree()
+      let old = physical.field
+      physical.destination.pressReturn(in: old)
+      physical.secure = true
+      physical.destination.pressReturn(in: old)
+      physical.secure = false
+      physical.loseFocus()
+      physical.destination.pressReturn(in: old)
+      precondition(physical.keys == [36])
       let normal = FakeTree()
       let saved = normal.board.items
       let first = await normal.paste()
@@ -144,6 +153,8 @@
       precondition(next == .verified && slow.value.value == "🌊 bat! cat")
       let overlap = FakeTree()
       overlap.dispatched = { [unowned overlap] in
+        overlap.destination.pressReturn(in:overlap.field)
+        precondition(overlap.keys == [9])
         Task { @MainActor in
           let refused = await overlap.paste("second")
           precondition(refused == .blocked)
@@ -178,6 +189,8 @@
       let unknown = await opaque.paste()
       opaque.destination.enter(opaque.field)
       precondition(unknown == .unverified && opaque.keys == [9] && opaque.board.restores == 0)
+      opaque.destination.pressReturn(in: opaque.field)
+      precondition(opaque.keys == [9,36])
       let empty = FakeTree()
       let whitespace = await empty.paste("  \n")
       precondition(whitespace == .blocked && empty.keys.isEmpty)

@@ -1,6 +1,6 @@
 import Foundation
 
-extension API { public static let minorVersion = 2 }
+extension API { public static let minorVersion = 3 }
 public enum InterfaceLanguage: String, Codable, CaseIterable, Sendable {
   case system
   case english = "en"
@@ -52,7 +52,9 @@ public enum ModelProgress: Sendable, Equatable {
   case downloading(received: Int64, total: Int64?)
   case verifying, preparing, ready, failed
 }
+public enum CommandReturnState: Sendable { case idle, active, unavailable }
 public struct InterfaceState: Sendable, Equatable {
+  public var commandReturn = CommandReturnState.idle
   public var microphones = [Device](), triggers = [Device]()
   public var link = DJILink.disabled
   public var model = ModelProgress.missing

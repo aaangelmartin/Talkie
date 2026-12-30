@@ -34,10 +34,10 @@ package struct KeyGesture {
         guard others & 0x207f == 0 else { return nil }
         var modifiers: CGEventFlags = [.maskCommand, .maskControl, .maskShift, .maskAlternate]
         switch key {
-        case 54,55: modifiers.remove(.maskCommand)
-        case 56,60: modifiers.remove(.maskShift)
-        case 58,61: modifiers.remove(.maskAlternate)
-        case 59,62: modifiers.remove(.maskControl)
+        case 54, 55: modifiers.remove(.maskCommand)
+        case 56, 60: modifiers.remove(.maskShift)
+        case 58, 61: modifiers.remove(.maskAlternate)
+        case 59, 62: modifiers.remove(.maskControl)
         default: break
         }
         guard flags.intersection(modifiers).isEmpty else { return nil }
@@ -52,62 +52,165 @@ package struct KeyGesture {
     }
     guard held else { return nil }
     held = false
-    if type == .keyDown, (code == 36 || code == 76), !repeated { return .send }
+    if type == .keyDown, code == 36 || code == 76, !repeated { return .send }
     return .chord
   }
 }
 
-@MainActor public final class RightCommand: Trigger {
-  private var tap: CFMachPort?
-  private var source: CFRunLoopSource?
-  private var emit: Sink<Gesture>?
+// The same decision controls gesture emission and suppression. A passive observer
+// must never turn a Return that reached the target into a second send.
+package struct KeyRouting {
   private var keys = KeyGesture()
-  public var pending = false
+  private var consumed = Set<Int64>()
+  package private(set) var state = CommandReturnState.idle
+  package init() {}
+  package mutating func begin(active: Bool) {
+    guard state == .idle else { return }
+    state = active ? .active : .unavailable
+  }
+  package mutating func end() {
+    state = .idle
+    consumed.removeAll()
+  }
+  package mutating func route(
+    _ type: CGEventType, _ code: Int64, _ flags: CGEventFlags, repeated: Bool = false,
+    key: Int64 = 54
+  ) -> (gesture: Gesture?, swallow: Bool) {
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      if state == .active {
+        state = .unavailable
+        consumed.removeAll()
+      }
+      // Finish a held gesture safely if its release was missed. Never discard captured
+      // speech merely because the system disabled the tap.
+      let held = keys.receive(type, code, flags, repeated: false, key: key, pending: false) != nil
+      return (held ? .release : nil, false)
+    }
+    if type == .keyUp, consumed.remove(code) != nil { return (nil, true) }
+    if type == .keyDown && repeated && consumed.contains(code) { return (nil, true) }
+    var gesture = keys.receive(
+      type, code, flags, repeated: repeated, key: key, pending: state != .idle)
+    if gesture == .send {
+      let other = flags.intersection([.maskShift, .maskControl, .maskAlternate])
+      if state != .active || !other.isEmpty || (key == 54 && flags.rawValue & 0x18 != 0x10) {
+        gesture = .chord
+      }
+    }
+    if gesture == .cancel {
+      let other = flags.intersection([.maskShift, .maskControl, .maskAlternate])
+      let rightOnly = key == 54 && flags.rawValue & 0x18 == 0x10
+      if !other.isEmpty || (flags.contains(.maskCommand) && !rightOnly) { gesture = .chord }
+    }
+    let take = state == .active && type == .keyDown && (gesture == .send || gesture == .cancel)
+    if take { consumed.insert(code) }
+    return (gesture, take)
+  }
+}
+
+@MainActor public final class RightCommand: Trigger {
+  private struct Tap {
+    let port: CFMachPort
+    let source: CFRunLoopSource
+    func remove() {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+      CFMachPortInvalidate(port)
+    }
+  }
+  private var passive: Tap?
+  private var active: Tap?
+  private var emit: Sink<Gesture>?
+  private var routing = KeyRouting()
+  public var onState: Sink<CommandReturnState>?
+  public var pending = false {
+    didSet {
+      guard pending != oldValue else { return }
+      if pending {
+        active = install(active: true)
+        routing.begin(active: active != nil)
+      } else {
+        active?.remove()
+        active = nil
+        routing.end()
+      }
+      onState?(routing.state)
+    }
+  }
   public private(set) var eventMS = 0
   public var keyCode: Int64 {
     willSet { if newValue != keyCode { reset() } }
   }
   public init(keyCode: Int64 = 54) { self.keyCode = keyCode }
   private func reset() {
-    if let gesture = keys.receive(.tapDisabledByTimeout, 0, [], repeated: false,
-                                  key: keyCode, pending: pending) { emit?(gesture) }
+    if routing.route(.tapDisabledByTimeout, 0, []).gesture != nil { emit?(.chord) }
+    routing = KeyRouting()
+    if pending { routing.begin(active: active != nil) }
   }
   public func start(_ emit: @escaping Sink<Gesture>) throws {
     stop()
     self.emit = emit
+    passive = install(active: false)
+    if passive == nil { throw CocoaError(.fileReadNoPermission) }
+  }
+  private func install(active: Bool) -> Tap? {
     let mask = [CGEventType.flagsChanged, .keyDown, .keyUp].reduce(CGEventMask(0)) {
       $0 | (1 << $1.rawValue)
     }
-    guard let tap = CGEvent.tapCreate(
-      tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
-      eventsOfInterest: mask, callback: { _, type, event, info in
+    let callback: CGEventTapCallBack
+    if active {
+      callback = { _, type, event, info in
         let owner = Unmanaged<RightCommand>.fromOpaque(info!).takeUnretainedValue()
-        MainActor.assumeIsolated {
-          if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            owner.reset()
-            if let tap = owner.tap { CGEvent.tapEnable(tap: tap, enable: true) }
-          } else {
-            owner.eventMS = Int(event.timestamp / 1_000_000)
-            if let gesture = owner.keys.receive(
-              type, event.getIntegerValueField(.keyboardEventKeycode), event.flags,
-              repeated: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-              key: owner.keyCode, pending: owner.pending
-            ) { owner.emit?(gesture) }
-          }
-        }
+        let swallow = MainActor.assumeIsolated { owner.receive(type, event, active: true) }
+        return swallow ? nil : Unmanaged.passUnretained(event)
+      }
+    } else {
+      callback = { _, type, event, info in
+        let owner = Unmanaged<RightCommand>.fromOpaque(info!).takeUnretainedValue()
+        _ = MainActor.assumeIsolated { owner.receive(type, event, active: false) }
         return Unmanaged.passUnretained(event)
-      }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-    else { throw CocoaError(.fileReadNoPermission) }
-    self.tap = tap
-    source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+      }
+    }
+    guard
+      let port = CGEvent.tapCreate(
+        tap: .cgSessionEventTap, place: .headInsertEventTap,
+        options: active ? .defaultTap : .listenOnly, eventsOfInterest: mask, callback: callback,
+        userInfo: Unmanaged.passUnretained(self).toOpaque())
+    else { return nil }
+    guard let source = CFMachPortCreateRunLoopSource(nil, port, 0) else {
+      CFMachPortInvalidate(port)
+      return nil
+    }
+    let tap = Tap(port: port, source: source)
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-    CGEvent.tapEnable(tap: tap, enable: true)
+    CGEvent.tapEnable(tap: port, enable: true)
+    guard CGEvent.tapIsEnabled(tap: port) else {
+      tap.remove()
+      return nil
+    }
+    return tap
+  }
+  private func receive(_ type: CGEventType, _ event: CGEvent, active isActive: Bool) -> Bool {
+    let disabled = type == .tapDisabledByTimeout || type == .tapDisabledByUserInput
+    if disabled && !isActive, let passive { CGEvent.tapEnable(tap: passive.port, enable: true) }
+    guard isActive == (active != nil) else { return false }
+    eventMS =
+      disabled ? Int(ProcessInfo.processInfo.systemUptime * 1000) : Int(event.timestamp / 1_000_000)
+    let decision = routing.route(
+      type, disabled ? 0 : event.getIntegerValueField(.keyboardEventKeycode),
+      disabled ? [] : event.flags,
+      repeated: !disabled && event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key: keyCode
+    )
+    if disabled && isActive {
+      active?.remove()
+      active = nil
+      onState?(.unavailable)
+    }
+    if let gesture = decision.gesture { emit?(gesture) }
+    return decision.swallow
   }
   public func stop() {
-    if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-    if let tap { CFMachPortInvalidate(tap) }
-    source = nil
-    tap = nil
+    pending = false
+    passive?.remove()
+    passive = nil
     reset()
     emit = nil
   }

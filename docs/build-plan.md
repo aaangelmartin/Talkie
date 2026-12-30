@@ -33,7 +33,7 @@ Meetings are intentionally deferred. History and long audio should accommodate t
 
 The shortcut is configurable. Tune the provisional 250 ms threshold in the first session. Opening the microphone on key-down protects the first word but may briefly light the microphone indicator during right ⌘C. Try an 80 ms delay if distracting.
 
-Idle link still means Return only with no pending dictations. Ignore events more than 1 s late or from a previous connection.
+Idle link still means Return only with no pending dictations. Ignore events at least 1 s late or from a previous connection.
 
 ## Waves
 

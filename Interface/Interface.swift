@@ -6,6 +6,7 @@ import Contracts
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let status = NSMenuItem(), permissions = NSMenuItem(), quit = NSMenuItem(),
     languages = NSMenuItem()
+  public var shortcutUnavailable = false { didSet { show(statusKey) } }
   public var connected = false { didSet { show(statusKey) } }
   private var statusKey = "ready"
   public let strings = Localization()
@@ -47,6 +48,7 @@ import Contracts
   public func show(_ key: String) {
     statusKey = key
     status.title = strings.text(key)
+    if shortcutUnavailable { status.title += " · " + strings.text("shortcutUnavailable") }
     item.button?.title =
       key == "recording" ? "🔴" : (key == "ready" ? (connected ? "🔵" : "🟢") : "🎙!")
     item.button?.toolTip = status.title

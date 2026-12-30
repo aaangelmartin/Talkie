@@ -78,8 +78,10 @@ import Foundation
     case .lostFocus, .sleep: field = nil
     default: field = target.current()
     }
+    let wasWaiting = coordinator.awaitingLink
     let effects = coordinator.handle(
       event, at: time ?? Int(ProcessInfo.processInfo.systemUptime * 1000), field: field)
+    if wasWaiting && !coordinator.awaitingLink { status("ready") }
     pending(coordinator.capture != nil || !coordinator.queue.isEmpty)
     for effect in effects {
       switch effect {
@@ -147,6 +149,7 @@ import Foundation
             process(.pasted(id, result))
           }
         }
+      case .pressReturn(let field): target.pressReturn(in: field)
       case .enter(let id, let field):
         if id != nil && preferences.autoSend.contains(field.bundleID) { target.enter(field) }
       case .savedOnly: status("saved")

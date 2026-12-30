@@ -2,7 +2,7 @@
 "permissions" = "Permitir micrófono y Accesibilidad";
 "error" = "Talkie no ha podido completar el dictado";
 "saved" = "Guardado en el historial";
-"confirm" = "Comprueba el pegado y pulsa Return manualmente";
+"confirm" = "Toca de nuevo para enviar";
 "ready" = "Listo";
 "recording" = "Grabando";
 "language" = "Idioma";
@@ -11,3 +11,4 @@
 "language.es" = "Español";
 "retry" = "Reiniciando el reconocimiento. Tu audio está guardado.";
 "waiting" = "Esperando el reconocimiento. Tu audio está guardado.";
+"shortcutUnavailable" = "⌘ Return no está disponible en este dictado";

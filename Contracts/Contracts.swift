@@ -91,6 +91,7 @@ public struct Correction: Sendable, Codable, Equatable {
   func configure(excluded: Set<String>, electron: Set<String>)
   func replace(_ text: String, into field: Field, selection: String, range: NSRange) async -> Paste
   func paste(_ text: String, into field: Field) async -> Paste
+  func pressReturn(in field: Field)
   func enter(_ field: Field)
   func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>)
 }
@@ -159,6 +160,7 @@ public protocol Rewriter: Sendable {
 }
 extension Speech { public func advance(_ audio: Audio) async throws {} }
 extension Destination {
+  public func pressReturn(in field: Field) {}
   public func configure(excluded: Set<String>, electron: Set<String>) {}
   public func replace(_ text: String, into field: Field, selection: String, range: NSRange) async
     -> Paste

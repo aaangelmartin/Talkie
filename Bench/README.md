@@ -9,7 +9,7 @@ Use only synthetic phrases and disposable documents. Run from the repository roo
 2. Dictate using right ⌘ in editor 1, then editor 2. Compare the ⌘V counters to the number of requests. Check actual insertion and clipboard restoration. The ↩ counters must stay at zero.
 3. Switch between editors during capture, including leaving and returning to the same editor. Try Esc. Repeat with the lock field focused. Check for zero paste or Return in the wrong field, including after switching back. Never type a real password.
 4. Use repeated text and change the selected occurrence before accepting a rewrite when that UI lands. Reject stale selections. Test a clipboard change during paste. An ambiguous read leaves the temporary clipboard in place and blocks another paste until the clipboard changes.
-5. The fixture only counts local events. It has no network submission or persistence. Right ⌘ + Return is currently observed passively and can reach the target directly. Test that chord only here. Record a raw Return as a safety failure, even when automatic sending is off. Keep real apps off the allowlist pending separate validation.
+5. The fixture only counts local events. It has no network submission or persistence. Test right ⌘ + Return only here during live capture with the active shortcut available. Check that ⌘C still works and that idle Return passes through. Record a raw Return as a safety failure, even when automatic sending is off. Keep real apps off the allowlist pending separate validation.
 
 ## Mic 3
 

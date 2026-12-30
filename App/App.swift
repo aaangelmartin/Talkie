@@ -84,12 +84,19 @@ import Triggers
         preferences, recorder: recorder, speech: speech, target: target, engine: engine,
         store: store)
       session.status = { [weak self] key in self?.menu.show(key) }
+      keyboard.onState = { [weak self] state in
+        self?.live.commandReturn(state)
+        self?.menu.shortcutUnavailable = state == .unavailable
+      }
       session.pending = { [weak self] flag in self?.keyboard.pending = flag }
       session.cue = { StartCue.play() }
       session.progress = { [weak self] in self?.live.model($0) }
       remote.onConnection = { [weak self] connected in
         self?.menu.connected = connected
-        if !connected { self?.live.link(.disconnected) }
+        if !connected {
+          self?.live.link(.disconnected)
+          self?.session.process(.remoteDisconnected)
+        }
       }
 
       sleep = NSWorkspace.shared.notificationCenter.addObserver(

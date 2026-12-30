@@ -66,6 +66,7 @@ public actor Voice: Speech {
 @MainActor public final class Editor: Destination {
   public var field: Field? { didSet { change?(()) } }
   public private(set) var text = ""
+  public var pasteResult = Paste.verified
   public var willPaste: (() -> Void)?
   public var selectionRange: NSRange?
   public var excluded = Set<String>(), electron = Set<String>()
@@ -105,7 +106,14 @@ public actor Voice: Speech {
     guard field == current() && !text.isEmpty else { return .blocked }
     willPaste?()
     self.text += text
-    return .verified
+    return pasteResult
+  }
+  public private(set) var physicalReturns = 0
+  public func pressReturn(in field: Field) {
+    if field == current() {
+      physicalReturns += 1
+      text += "\n"
+    }
   }
   public func enter(_ field: Field) { if field == self.field { text += "\n" } }
   public func corrections(_ id: UUID, in field: Field, emit: @escaping Sink<Correction>) {

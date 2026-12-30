@@ -158,6 +158,13 @@ struct Offer {
     return .unverified
   }
 
+  // An explicit physical link press carries no authority to reuse a paste receipt.
+  public func pressReturn(in field: Field) {
+    guard !busy, !Task.isCancelled, current() == field else { return }
+    reset()
+    _ = editor.post(36, to: field)
+  }
+
   public func enter(_ field: Field) {
     let proof = receipt
     reset()

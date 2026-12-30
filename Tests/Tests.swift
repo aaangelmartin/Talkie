@@ -14,6 +14,7 @@ import Persistence
     if CommandLine.arguments.last != "states" {
       try await contracts()
       try await sessionTests()
+      await linkTests()
       try CaptureTests.run()
       try TriggersTests.run()
       await DestinationTests.main()
@@ -183,7 +184,8 @@ import Persistence
     let file = URL(fileURLWithPath: "/virtual/clip")
     for verified in [true, false] {
       for enabled in [true, false] {
-        for send in [true, false] {
+        enum Request { case shortcut, linkDuringPaste, none }
+        for request in [Request.shortcut, .linkDuringPaste, .none] {
           var preferences = Preferences()
           if enabled { preferences.autoSend.insert(field.bundleID) }
           var state = Coordinator(preferences)
@@ -192,14 +194,18 @@ import Persistence
             state.handle(event, at: 0, field: target ?? field, nextID: id)
           }
           issue(.gesture(.toggle))
-          issue(.gesture(send ? .send : .toggle))
+          issue(.gesture(request == .shortcut ? .send : .toggle))
           issue(.closed(id, Audio(id, file, 1)))
           guard case .deliver(id, field, "hello")? = issue(.recognized(id, "hello")).first else {
             fatalError()
           }
           precondition(issue(.recognized(id, "duplicate")).isEmpty)
+          if request == .linkDuringPaste {
+            issue(.gesture(.connected(1)))
+            precondition(issue(.gesture(.link(epoch: 1, ms: 0))).isEmpty)
+          }
           let response = issue(.pasted(id, verified ? .verified : .unverified))
-          if !send {
+          if request == .none && verified {
             precondition(response.isEmpty)
           } else if verified && enabled {
             guard case .enter(id, field)? = response.first else { fatalError() }

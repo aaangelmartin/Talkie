@@ -7,6 +7,7 @@ public enum Event: Sendable {
   case closed(UUID, Audio?)
   case recognized(UUID, String?)
   case pasted(UUID, Paste)
+  case remoteDisconnected
   case lostFocus, sleep
   case interrupted(UUID)
   case tick
@@ -18,6 +19,7 @@ public enum Effect: Sendable {
   case cancel(UUID)
   case recognize(Audio)
   case deliver(UUID, Field, String)
+  case pressReturn(Field)
   case enter(UUID?, Field)
   case savedOnly(UUID)
   case confirm(UUID)
@@ -36,7 +38,7 @@ public struct Coordinator: Sendable {
   public private(set) var queue = [Job]()
   private var started = 0, down: Int?, epoch: UInt64?, lastLink: Int?
   private var provisional = false
-  private var confirmation: Job?
+  public private(set) var awaitingLink = false
   private let preferences: Preferences
   public init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
@@ -47,11 +49,13 @@ public struct Coordinator: Sendable {
   {
     var effects = [Effect]()
     switch event {
+    case .remoteDisconnected:
+      epoch = nil
+      awaitingLink = false
     case .gesture(let gesture):
       switch gesture {
       case .connected(let value):
         epoch = value
-        lastLink = nil
       case .press:
         guard down == nil, phase != .closing else { break }
         down = now
@@ -74,7 +78,7 @@ public struct Coordinator: Sendable {
         } else if let job = queue.popLast() {
           effects.append(.cancel(job.id))
         } else {
-          confirmation = nil
+          awaitingLink = false
         }
       case .orange(let generation, let time):
         guard generation == epoch, (0...1000).contains(now - time) else { break }
@@ -88,7 +92,7 @@ public struct Coordinator: Sendable {
       case .toggle:
         if capture == nil { begin(nextID, field, now, &effects) } else { close(&effects) }
       case .link(let generation, let time):
-        guard generation == epoch, (0...1000).contains(now - time),
+        guard generation == epoch, (0..<1000).contains(now - time),
           lastLink.map({ time - $0 >= 400 }) ?? true
         else { break }
         lastLink = time
@@ -118,16 +122,18 @@ public struct Coordinator: Sendable {
       queue.removeFirst()
       if result == .blocked {
         effects.append(.savedOnly(id))
-      } else if job.send, !job.incomplete, let target = job.field, target == field {
+      } else if job.send || result == .unverified, !job.incomplete, let target = job.field,
+        target == field
+      {
         if result == .verified && preferences.autoSend.contains(target.bundleID) {
           effects.append(.enter(id, target))
         } else if queue.isEmpty && capture == nil {
-          confirmation = job
+          awaitingLink = true
           effects.append(.confirm(id))
         }
       }
     case .lostFocus, .sleep:
-      confirmation = nil
+      awaitingLink = false
       capture?.field = nil
       for i in queue.indices { queue[i].field = nil }
       if case .sleep = event { close(&effects) }
@@ -154,7 +160,7 @@ public struct Coordinator: Sendable {
 
   private mutating func begin(_ id: UUID, _ field: Field?, _ now: Int, _ effects: inout [Effect]) {
     guard let field, !preferences.excluded.contains(field.bundleID) else { return }
-    confirmation = nil
+    awaitingLink = false
     started = now
     phase = .opening
     capture = Job(id: id, field: field)
@@ -182,11 +188,9 @@ public struct Coordinator: Sendable {
     } else if !queue.isEmpty {
       let i = queue.count - 1
       if !queue[i].incomplete { queue[i].send = true }
-    } else if let job = confirmation {
-      confirmation = nil
-      if let field, job.field == field { effects.append(.enter(job.id, field)) }
     } else if idle, let field, !preferences.excluded.contains(field.bundleID) {
-      effects.append(.enter(nil, field))
+      awaitingLink = false
+      effects.append(.pressReturn(field))
     }
   }
 }

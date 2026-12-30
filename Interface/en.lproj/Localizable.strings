@@ -2,7 +2,7 @@
 "permissions" = "Allow microphone and Accessibility";
 "error" = "Talkie could not complete dictation";
 "saved" = "Saved to history";
-"confirm" = "Check the paste and press Return yourself";
+"confirm" = "Tap again to send";
 "ready" = "Ready";
 "recording" = "Recording";
 "language" = "Language";
@@ -11,3 +11,4 @@
 "language.es" = "Spanish";
 "retry" = "Restarting speech recognition. Your audio is saved.";
 "waiting" = "Waiting for speech recognition. Your audio is saved.";
+"shortcutUnavailable" = "⌘ Return unavailable for this dictation";

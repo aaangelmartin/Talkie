@@ -4,7 +4,65 @@ import Contracts
 import Triggers
 
 @MainActor enum TriggersTests {
+  static func routingTests() {
+    let right = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 16)
+    var router=KeyRouting()
+    for code:Int64 in [36,76,53,8,9,0] {
+      let event=router.route(.keyDown,code,[])
+      precondition(!event.swallow && event.gesture == nil)
+    }
+    _=router.route(.flagsChanged,54,right)
+    let early=router.route(.keyDown,36,right)
+    precondition(!early.swallow && early.gesture != .send)
+    router.begin(active:true)
+    for code:Int64 in [8,9,7,0,1,6,48] {
+      _=router.route(.flagsChanged,54,right)
+      let chord=router.route(.keyDown,code,right)
+      precondition(!chord.swallow && chord.gesture == .chord)
+      precondition(!router.route(.keyUp,code,right).swallow)
+    }
+    _=router.route(.flagsChanged,54,right)
+    precondition(!router.route(.keyDown,36,right.union(.maskShift)).swallow)
+    precondition(!router.route(.keyDown,36,[]).swallow)
+    for code:Int64 in [36,76] {
+      _=router.route(.flagsChanged,54,right)
+      let send=router.route(.keyDown,code,right)
+      precondition(send.swallow && send.gesture == .send)
+      let repeatKey=router.route(.keyDown,code,right,repeated:true)
+      precondition(repeatKey.swallow && repeatKey.gesture == nil)
+      precondition(router.route(.keyUp,code,right).swallow)
+      precondition(!router.route(.keyDown,code,[]).swallow)
+    }
+    _=router.route(.flagsChanged,54,right)
+    let heldEsc=router.route(.keyDown,53,right)
+    precondition(heldEsc.swallow && heldEsc.gesture == .cancel)
+    precondition(router.route(.keyUp,53,right).swallow)
+    precondition(!router.route(.keyDown,53,[.maskCommand,.maskAlternate]).swallow)
+    let esc=router.route(.keyDown,53,[])
+    precondition(esc.swallow && esc.gesture == .cancel)
+    router.end()
+    precondition(router.state == .idle && !router.route(.keyDown,53,[]).swallow)
+    for reason:CGEventType in [.tapDisabledByTimeout,.tapDisabledByUserInput] {
+      router.begin(active:true)
+      _=router.route(.flagsChanged,54,right)
+      let interruption=router.route(reason,0,[])
+      precondition(!interruption.swallow && interruption.gesture == .release)
+      router.begin(active:true)
+      precondition(router.state == .unavailable)
+      _=router.route(.flagsChanged,54,right)
+      let fallback=router.route(.keyDown,36,right)
+      precondition(!fallback.swallow && fallback.gesture != .send)
+      router.end()
+    }
+    router.begin(active:false)
+    _=router.route(.flagsChanged,54,right)
+    let unavailable=router.route(.keyDown,36,right)
+    precondition(router.state == .unavailable && !unavailable.swallow && unavailable.gesture != .send)
+    print("PASS idle, live, repeating and disabled shortcut routing")
+  }
+
   static func run() throws {
+    routingTests()
     let trigger = DJITrigger()
     try trigger.start { _ in preconditionFailure() }
     precondition(!trigger.enabled && !trigger.connected)
